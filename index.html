@@ -656,6 +656,7 @@
       <div id="roomkey" class="roomkey"></div>
       <label><input type="checkbox" id="ly_zones"> Zone map</label>
       <label><input type="checkbox" id="ly_material"> Material hints</label>
+      <label><input type="checkbox" id="ly_stylefin"> Cost-save wall style (3D)</label>
       <label><input type="checkbox" id="ly_names"> Room names</label>
       <label><input type="checkbox" id="ly_codes"> Door / window codes (3D)</label>
       <label><input type="checkbox" id="ly_areas"> Areas (sq ft)</label>
@@ -819,7 +820,7 @@
     <button id="btnElecView" title="Show only electrical points (2D plan)">Elec</button>
     <span class="isoctl iso-cam"><button id="btnStairFloors" title="Cycle stair stack: GF → G+1 → G+2">G+</button><button id="isoTop" title="Top view">⬇</button><button id="isoIso" title="Isometric">◈</button><button id="isoRotL" title="Rotate left">⟲</button><button id="isoRotR" title="Rotate right">⟳</button><button id="btnWire" title="Wireframe — edges only">Wire</button><button id="btnFp" title="First-person walk">👁</button><button id="btnFly" title="Flythrough (play recorded walk)">🎬</button></span>
     <button type="button" id="btnLayers" class="iso-more" title="3D layers: slab, names, rails…">Layers</button>
-    <span class="isoctl iso-layers" id="isoLayerPop"><button id="btnSlab" title="Show / hide building slab" class="on">Slab</button><button id="btnSsRoof" title="Modern look — SS rail on every roof edge (off = 3 ft RCC parapet)">SS roof</button><button id="btnBathSlab" title="Show / hide bath mini-slabs" class="on">Bath</button><button id="btnCompound" title="Show / hide compound wall + gate" class="on">Cmpd</button><button id="btnNames" title="Show / hide room names" class="on">Names</button><button id="btnCodes" title="Show / hide door and window codes in 3D">Codes</button><button id="btnChajja" title="Show / hide chajjas on S / V windows" class="on">Chajja</button><button id="btnGrill" title="Show / hide window grills" class="on">Grill</button><button id="btnSash" title="Show / hide glass / sash (S, A, V, F)" class="on">Sash</button><button id="btnRail" title="Show / hide porch railing" class="on">Rail</button><input id="isoh" type="range" min="0.3" max="1.4" step="0.05" value="0.62" title="3D exaggerate (stack is fixed 7+0.5+3=10.5 ft)"></span>
+    <span class="isoctl iso-layers" id="isoLayerPop"><button id="btnSlab" title="Show / hide building slab" class="on">Slab</button><button id="btnSsRoof" title="Modern look — SS rail on every roof edge (off = 3 ft RCC parapet)">SS roof</button><button id="btnStyleFin" title="Cost-save wall style: hall accent, kitchen splash, bath wet / dado" class="on">Style</button><button id="btnBathSlab" title="Show / hide bath mini-slabs" class="on">Bath</button><button id="btnCompound" title="Show / hide compound wall + gate" class="on">Cmpd</button><button id="btnNames" title="Show / hide room names" class="on">Names</button><button id="btnCodes" title="Show / hide door and window codes in 3D">Codes</button><button id="btnChajja" title="Show / hide chajjas on S / V windows" class="on">Chajja</button><button id="btnGrill" title="Show / hide window grills" class="on">Grill</button><button id="btnSash" title="Show / hide glass / sash (S, A, V, F)" class="on">Sash</button><button id="btnRail" title="Show / hide porch railing" class="on">Rail</button><input id="isoh" type="range" min="0.3" max="1.4" step="0.05" value="0.62" title="3D exaggerate (stack is fixed 7+0.5+3=10.5 ft)"></span>
     <button id="btnInsp" title="Inspector">Inspector</button>
     <button id="btnmax" title="Focus canvas — fill the window">⛶</button>
   </div>
@@ -1248,7 +1249,7 @@ var EPTS={
 };
 var animRAF=null, animating=false;
 var animState={doorFrac:1, slideFrac:0, windowsAnim:false, manIdx:null, tour:null, solo:null, winSolo:null, roomDoors:null, roomWins:null, railFrac:0, railsAnim:false, railSolo:null, roomRails:null};
-var LY={colors:true, zones:false, material:false, areas:true, dims:true, edgedims:true, furniture:true, elec:true, elecOnly:false, walk:true, loft:true, bathloft:true, legend:false, clash:false, daylight:false, sun:false, shadow:false, heat:false, airflow:false, night:false, grid:false, wire:false, xray:false, slab:true, bathslab:true, compound:true, rail:true, ssroof:false, names:true, codes:false, chajja:true, grill:true, sash:true};
+var LY={colors:true, zones:false, material:false, stylefin:true, areas:true, dims:true, edgedims:true, furniture:true, elec:true, elecOnly:false, walk:true, loft:true, bathloft:true, legend:false, clash:false, daylight:false, sun:false, shadow:false, heat:false, airflow:false, night:false, grid:false, wire:false, xray:false, slab:true, bathslab:true, compound:true, rail:true, ssroof:false, names:true, codes:false, chajja:true, grill:true, sash:true};
 var _isoShade='solid';
 var furnWallSnap=false;
 var isoView=false, isoOrbiting=false, copySource=null, isoRot=0, isoWallH=0.62, projectName='My Home Plan', noteCell=null;
@@ -1402,6 +1403,66 @@ function computeRooms(){
     var sx=0,sy=0; rm.cells.forEach(function(cl){sx+=cl[0];sy+=cl[1];}); rm.cx=sx/rm.cells.length; rm.cy=sy/rm.cells.length; });
   _roomsCache=rooms; return rooms; }
 function findRoom(rooms,c,r){ var found=null; rooms.forEach(function(rm){ rm.cells.forEach(function(cl){ if(cl[0]===c&&cl[1]===r)found=rm; }); }); return found; }
+function furnBackWall(c,r,rot){
+  rot=rot|0;
+  if(rot===0) return kH(c,r+1);
+  if(rot===2) return kH(c,r);
+  if(rot===1) return kV(c,r);
+  return kV(c+1,r);
+}
+function roomHasCell(rm,c,r){
+  if(!rm||!rm.cells) return false;
+  for(var i=0;i<rm.cells.length;i++) if(rm.cells[i][0]===c&&rm.cells[i][1]===r) return true;
+  return false;
+}
+function furnOnWall(types,k,rm){
+  var hit=false;
+  furniture.forEach(function(v,fk){
+    if(hit) return;
+    if(types.indexOf(v.t)<0) return;
+    var a=fk.split(':'),c=+a[0],r=+a[1];
+    if(roomHasCell(rm,c,r) && furnBackWall(c,r,v.r)===k) hit=true;
+  });
+  return hit;
+}
+function wallFinish(k,rooms){
+  if(!k||!LY.stylefin||isCompoundLook(k)) return null;
+  rooms=rooms||computeRooms();
+  var sides=edgeSideCells(k), rms=[];
+  sides.forEach(function(cl){ rms.push(cellInGrid(cl[0],cl[1])?findRoom(rooms,cl[0],cl[1]):null); });
+  var wet=false, dado=false, splash=false, accent=false, kitPass=false;
+  rms.forEach(function(rm){
+    if(!rm) return;
+    if(rm.type==='wet'){
+      dado=true;
+      if(furnOnWall(['shower'],k,rm)) wet=true;
+    }
+    if(rm.type==='kitchen'){
+      if(furnOnWall(['counter','stove','sink'],k,rm)) splash=true;
+      var other=rms[0]===rm?rms[1]:rms[0];
+      if(other&&/pass/i.test(other.label||'')) kitPass=true;
+    }
+    if(rm.type==='living'&&/hall|dining/i.test(rm.label||'')&&furnOnWall(['tv'],k,rm)) accent=true;
+  });
+  if(wet) return {kind:'wet', bands:[{ft0:0,ft1:SLAB_FT,fill:'#4db6ac',stroke:'#00695c',tile:true,label:'WET TILE'}]};
+  if(splash) return {kind:'splash', bands:[
+    {ft0:0,ft1:3,fill:'#cfd8dc',stroke:'#90a4ae',tile:false,label:''},
+    {ft0:3,ft1:5,fill:'#26a69a',stroke:'#00695c',tile:true,label:'SPLASH 2\''},
+    {ft0:5,ft1:SLAB_FT,fill:'#eceff1',stroke:'#b0bec5',tile:false,label:'PAINT above'}
+  ]};
+  if(accent) return {kind:'accent', bands:[{ft0:0,ft1:SLAB_FT,fill:'#8d6e63',stroke:'#5d4037',tile:false,label:'HALL ACCENT'}]};
+  if(kitPass) return {kind:'kitpass', bands:[{ft0:0,ft1:SLAB_FT,fill:'#a1887f',stroke:'#6d4c41',tile:false,label:'KIT PASS'}]};
+  if(dado) return {kind:'dado', bands:[
+    {ft0:0,ft1:4,fill:'#80cbc4',stroke:'#00897b',tile:true,label:'DADO 4\''},
+    {ft0:4,ft1:SLAB_FT,fill:'#eceff1',stroke:'#b0bec5',tile:false,label:''}
+  ]};
+  return null;
+}
+function wallFinishStroke(k){
+  var st=wallFinish(k);
+  if(!st) return null;
+  return {wet:'#00695c',splash:'#00897b',accent:'#5d4037',kitpass:'#6d4c41',dado:'#26a69a',paint:'#90a4ae'}[st.kind]||'#00897b';
+}
 function doCopy(c,r){
   var rooms=computeRooms(); var tgt=findRoom(rooms,c,r); if(!tgt)return;
   if(!copySource){ copySource=tgt.cells; toast('Source room selected — now tap the target room'); return; }
@@ -2722,9 +2783,30 @@ function renderIso(){
         var z0=s.z0!=null?s.z0:0, z1=Hlo, z2=Hls, z3=s.z1!=null?s.z1:H;
         if(z0>=z3-0.01) {} else {
         var cols=['#c9d0d4','#bcc4c9']; var fill=s.t==='v'?cols[0]:cols[1];
-        if(z0<z1) p.push(polyStr([iso(s.x0,s.y0,z0),iso(s.x1,s.y1,z0),iso(s.x1,s.y1,Math.min(z1,z3)),iso(s.x0,s.y0,Math.min(z1,z3))], fill,'#8a959b',1));
         var hole=wallLoftHole(s.t,s.x0,s.y0,s.x1,s.y1,ROOMS);
+        var fin=(!hole&&LY.stylefin)?wallFinish(s.k,ROOMS):null;
         function wallBand(xa,ya,xb,yb,za,zb,fl,st){ if(zb<=za+0.01)return; p.push(polyStr([iso(xa,ya,za),iso(xb,yb,za),iso(xb,yb,zb),iso(xa,ya,zb)], fl,st,1)); }
+        function tileHatch(za,zb){
+          if(zb<=za+0.01) return;
+          var dx=s.x1-s.x0, dy=s.y1-s.y0, n=4, i, a,b;
+          for(i=1;i<n;i++){ a=iso(s.x0+dx*i/n,s.y0+dy*i/n,za); b=iso(s.x0+dx*i/n,s.y0+dy*i/n,zb);
+            p.push('<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" stroke="#ffffff" stroke-width="0.6" opacity="0.35"/>'); }
+          var zs=zb-za, nz=Math.max(1, Math.round(zs/Math.max(0.04,isoZ(1)*ex)));
+          for(i=1;i<nz;i++){ a=iso(s.x0,s.y0,za+zs*i/nz); b=iso(s.x1,s.y1,za+zs*i/nz);
+            p.push('<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" stroke="#ffffff" stroke-width="0.55" opacity="0.28"/>'); }
+        }
+        if(fin&&fin.bands){
+          fin.bands.forEach(function(b){
+            var za=Math.max(z0, isoZ(b.ft0)*ex), zb=Math.min(z3, isoZ(b.ft1)*ex);
+            wallBand(s.x0,s.y0,s.x1,s.y1,za,zb,b.fill,b.stroke);
+            if(b.tile) tileHatch(za,zb);
+            if(b.label){ var mid=iso((s.x0+s.x1)/2,(s.y0+s.y1)/2,(za+zb)*0.5);
+              p.push('<text x="'+mid[0].toFixed(1)+'" y="'+mid[1].toFixed(1)+'" font-size="6.5" fill="#263238" text-anchor="middle" font-family="Arial" font-weight="700">'+b.label+'</text>'); }
+          });
+          var cap=iso(s.x0,s.y0,z3), cap1=iso(s.x1,s.y1,z3);
+          p.push('<line x1="'+cap[0].toFixed(1)+'" y1="'+cap[1].toFixed(1)+'" x2="'+cap1[0].toFixed(1)+'" y2="'+cap1[1].toFixed(1)+'" stroke="#6b7981" stroke-width="1.3"/>');
+        } else {
+        if(z0<z1) p.push(polyStr([iso(s.x0,s.y0,z0),iso(s.x1,s.y1,z0),iso(s.x1,s.y1,Math.min(z1,z3)),iso(s.x0,s.y0,Math.min(z1,z3))], fill,'#8a959b',1));
         if(hole){
           if(s.t==='h'){
             if(hole.a>s.x0+0.05){ wallBand(s.x0,s.y0,hole.a,s.y1,Math.max(z0,z1),z2,'#d7ccc8','#8d6e63'); wallBand(s.x0,s.y0,hole.a,s.y1,Math.max(z0,z2),z3,darkHex(fill,0.92),'#8a959b'); }
@@ -2740,6 +2822,7 @@ function renderIso(){
           if(z3>z0) p.push(polyStr([iso(s.x0,s.y0,Math.max(z0,z2)),iso(s.x1,s.y1,Math.max(z0,z2)),iso(s.x1,s.y1,z3),iso(s.x0,s.y0,z3)], darkHex(fill,0.92),'#8a959b',1));
           var t0=iso(s.x0,s.y0,z3), t1=iso(s.x1,s.y1,z3);
           p.push('<line x1="'+t0[0].toFixed(1)+'" y1="'+t0[1].toFixed(1)+'" x2="'+t1[0].toFixed(1)+'" y2="'+t1[1].toFixed(1)+'" stroke="#6b7981" stroke-width="1.3"/>');
+        }
         }
         }
       }
@@ -3074,6 +3157,23 @@ function renderIso(){
     p.push('<circle cx="'+mp[0].toFixed(1)+'" cy="'+mp[1].toFixed(1)+'" r="8" fill="#ff5722"/><circle cx="'+mp[0].toFixed(1)+'" cy="'+(mp[1]-3).toFixed(1)+'" r="3" fill="#fff"/>'); }
   else if(LY.walk && man){ var mp2=iso(man.c+0.5,man.r+0.5,0.35); p.push('<circle cx="'+mp2[0].toFixed(1)+'" cy="'+mp2[1].toFixed(1)+'" r="8" fill="#ff5722"/>'); }
   p.push(_viewCube());
+  if(LY.stylefin){
+    var lgX=14, lgY=14, items=[
+      ['#8d6e63','Hall TV accent · full'],
+      ['#a1887f','Kitchen pass wall'],
+      ['#26a69a','Kitchen splash 2′'],
+      ['#eceff1','Paint above splash / dado'],
+      ['#4db6ac','Bath wet · full height'],
+      ['#80cbc4','Bath dado 4′']
+    ];
+    p.push('<rect x="'+lgX+'" y="'+lgY+'" width="196" height="'+(28+items.length*16)+'" rx="6" fill="#ffffff" fill-opacity="0.92" stroke="#90a4ae"/>');
+    p.push('<text x="'+(lgX+10)+'" y="'+(lgY+16)+'" font-size="10" fill="#37474f" font-family="Arial" font-weight="700">Cost-save wall style</text>');
+    items.forEach(function(it,ii){
+      var iy=lgY+28+ii*16;
+      p.push('<rect x="'+(lgX+10)+'" y="'+(iy-8)+'" width="12" height="12" rx="2" fill="'+it[0]+'" stroke="#546e7a"/>');
+      p.push('<text x="'+(lgX+28)+'" y="'+iy+'" font-size="9" fill="#455a64" font-family="Arial">'+it[1]+'</text>');
+    });
+  }
   markups.forEach(function(mk){ if(mk.type==='highlight') drawMarkup(p, mk); });
   stand.forEach(function(s){
     if(s.kind==='f'){
@@ -3412,6 +3512,10 @@ function render(){
     var dash=sf==='jali'?'3 2.5':(sf==='dwarf'?'7 3':'');
     if(tall && !isStairHeadOuterEdge(k)) p.push('<line x1="'+P[0][0]+'" y1="'+P[0][1]+'" x2="'+P[1][0]+'" y2="'+P[1][1]+'" stroke="#7fae5e" stroke-width="10" stroke-linecap="square" opacity="0.55"/>');
     p.push('<line x1="'+P[0][0]+'" y1="'+P[0][1]+'" x2="'+P[1][0]+'" y2="'+P[1][1]+'" stroke="'+col+'" stroke-width="'+sw+'" stroke-linecap="square"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>');
+    if(LY.stylefin && !compound){
+      var sc=wallFinishStroke(k);
+      if(sc) p.push('<line x1="'+P[0][0]+'" y1="'+P[0][1]+'" x2="'+P[1][0]+'" y2="'+P[1][1]+'" stroke="'+sc+'" stroke-width="3.2" stroke-linecap="square" opacity="0.85"/>');
+    }
   });
   if(beams&&beams.size) beams.forEach(function(kind,k){
     var P=pts.apply(null,k.split(':').map(function(x,i){ return i?+x:x; })), hide=kind!=='drop';
@@ -5106,7 +5210,7 @@ function stampLibrary(c,r){ if(!libStamp){ saveRoomToLib(c,r); return; }
   toast('Stamped '+libStamp.name+' ('+n+' items)'); libStamp=null; }
 document.getElementById('libSaveBtn').onclick=function(){ libStamp=null; toast('Tap a room to save into library'); setMode('library'); };
 // ---- layers, scale, schedule, print ----
-Object.keys(LY).forEach(function(key){ var el=document.getElementById('ly_'+key); if(el){ el.checked=LY[key]; el.onchange=function(){ if(key==='elecOnly'){ setElecOnly(el.checked); return; } LY[key]=el.checked; if(key==='wire'&&LY.wire) LY.xray=false; if(key==='xray'&&LY.xray) LY.wire=false; var sunctl=document.getElementById('sunctl'); if(sunctl)sunctl.style.display=(LY.sun||LY.shadow)?'flex':'none'; if(key==='slab'||key==='bathslab'||key==='compound'||key==='names'||key==='codes'||key==='chajja'||key==='grill'||key==='sash'||key==='rail'||key==='ssroof'||key==='wire'||key==='xray') syncViewBtns(); render(); }; } });
+Object.keys(LY).forEach(function(key){ var el=document.getElementById('ly_'+key); if(el){ el.checked=LY[key]; el.onchange=function(){ if(key==='elecOnly'){ setElecOnly(el.checked); return; } LY[key]=el.checked; if(key==='wire'&&LY.wire) LY.xray=false; if(key==='xray'&&LY.xray) LY.wire=false; var sunctl=document.getElementById('sunctl'); if(sunctl)sunctl.style.display=(LY.sun||LY.shadow)?'flex':'none'; if(key==='slab'||key==='bathslab'||key==='compound'||key==='names'||key==='codes'||key==='chajja'||key==='grill'||key==='sash'||key==='rail'||key==='ssroof'||key==='wire'||key==='xray'||key==='stylefin') syncViewBtns(); render(); }; } });
 var sc=document.getElementById('scaleft'); if(sc){ sc.value=ftPerCell; sc.oninput=function(){ var v=parseFloat(sc.value); if(v>0){ ftPerCell=v; render(); } }; }
 var sh=document.getElementById('sunhour'); if(sh){ sh.value=sunHour; sh.oninput=function(){ sunHour=parseFloat(sh.value)||12; syncSunUI(); if(LY.sun||LY.shadow)render(); }; }
 (function initSunFields(){
@@ -5146,7 +5250,7 @@ var isoh=document.getElementById('isoh'); if(isoh)isoh.oninput=function(){ isoWa
 function syncViewBtns(){
   var a=document.getElementById('btnSlab'), b=document.getElementById('btnBathSlab'), c=document.getElementById('btnCompound');
   var n=document.getElementById('btnNames'), cd=document.getElementById('btnCodes'), ch=document.getElementById('btnChajja'), gr=document.getElementById('btnGrill'), sa=document.getElementById('btnSash'), ra=document.getElementById('btnRail');
-  var wr=document.getElementById('btnWire'), ss=document.getElementById('btnSsRoof');
+  var wr=document.getElementById('btnWire'), ss=document.getElementById('btnSsRoof'), stf=document.getElementById('btnStyleFin');
   if(a)a.classList.toggle('on', !!LY.slab);
   if(b)b.classList.toggle('on', !!LY.bathslab);
   if(c)c.classList.toggle('on', !!LY.compound);
@@ -5157,6 +5261,7 @@ function syncViewBtns(){
   if(sa)sa.classList.toggle('on', LY.sash!==false);
   if(ra)ra.classList.toggle('on', !!LY.rail);
   if(ss)ss.classList.toggle('on', !!LY.ssroof);
+  if(stf)stf.classList.toggle('on', !!LY.stylefin);
   if(wr)wr.classList.toggle('on', !!LY.wire);
   var ca=document.getElementById('ly_slab'), cb=document.getElementById('ly_bathslab'), cc=document.getElementById('ly_compound');
   var cn=document.getElementById('ly_names'), ccd=document.getElementById('ly_codes'), cch=document.getElementById('ly_chajja'), cg=document.getElementById('ly_grill'), cs=document.getElementById('ly_sash'), cr=document.getElementById('ly_rail');
@@ -5164,11 +5269,13 @@ function syncViewBtns(){
   if(ca)ca.checked=!!LY.slab; if(cb)cb.checked=!!LY.bathslab; if(cc)cc.checked=!!LY.compound;
   if(cn)cn.checked=!!LY.names; if(ccd)ccd.checked=!!LY.codes; if(cch)cch.checked=!!LY.chajja; if(cg)cg.checked=!!LY.grill; if(cs)cs.checked=LY.sash!==false; if(cr)cr.checked=!!LY.rail;
   if(cw)cw.checked=!!LY.wire; if(cx)cx.checked=!!LY.xray; if(css)css.checked=!!LY.ssroof;
+  var cst=document.getElementById('ly_stylefin'); if(cst)cst.checked=!!LY.stylefin;
 }
 var _btnWire=document.getElementById('btnWire'); if(_btnWire)_btnWire.onclick=function(){ LY.wire=!LY.wire; if(LY.wire) LY.xray=false; syncViewBtns(); render(); toast(LY.wire?'Wireframe — edges only':'Solid 3D'); };
 var _btnSlab=document.getElementById('btnSlab'); if(_btnSlab)_btnSlab.onclick=function(){ LY.slab=!LY.slab; syncViewBtns(); render(); toast(LY.slab?'Roof slab over N/E/W setback · front yard open':'Building slab hidden'); };
 var _btnSsRoof=document.getElementById('btnSsRoof'); if(_btnSsRoof)_btnSsRoof.onclick=function(){ LY.ssroof=!LY.ssroof; if(LY.ssroof) LY.slab=true; syncViewBtns(); render(); toast(LY.ssroof?'Modern roof — SS rail on all slab edges':'Default roof — 3 ft parapet, SS at the well'); };
 var _btnBathSlab=document.getElementById('btnBathSlab'); if(_btnBathSlab)_btnBathSlab.onclick=function(){ LY.bathslab=!LY.bathslab; syncViewBtns(); render(); toast(LY.bathslab?'Bath mini-slabs on':'Bath mini-slabs hidden'); };
+var _btnStyleFin=document.getElementById('btnStyleFin'); if(_btnStyleFin)_btnStyleFin.onclick=function(){ LY.stylefin=!LY.stylefin; syncViewBtns(); render(); toast(LY.stylefin?'Cost-save style: hall accent · kitchen splash · bath wet/dado':'Wall style hidden'); };
 var _btnCompound=document.getElementById('btnCompound'); if(_btnCompound)_btnCompound.onclick=function(){ LY.compound=!LY.compound; syncViewBtns(); render(); toast(LY.compound?'Compound wall on':'Compound wall hidden'); };
 var _btnNames=document.getElementById('btnNames'); if(_btnNames)_btnNames.onclick=function(){ LY.names=!LY.names; syncViewBtns(); render(); toast(LY.names?'Room names on':'Room names hidden'); };
 var _btnCodes=document.getElementById('btnCodes'); if(_btnCodes)_btnCodes.onclick=function(){ LY.codes=!LY.codes; syncViewBtns(); render(); toast(LY.codes?'Door / window codes on':'Codes hidden — building only'); };
@@ -6855,6 +6962,7 @@ var CMD_ITEMS=[
   {id:'slab', title:'Toggle building slab (3D)', run:function(){ LY.slab=!LY.slab; syncViewBtns(); render(); }},
   {id:'ssroof', title:'Toggle modern SS roof rail', run:function(){ LY.ssroof=!LY.ssroof; if(LY.ssroof) LY.slab=true; syncViewBtns(); render(); }},
   {id:'bathslab', title:'Toggle bath mini-slab (3D)', run:function(){ LY.bathslab=!LY.bathslab; syncViewBtns(); render(); }},
+  {id:'stylefin', title:'Toggle cost-save wall style (3D)', run:function(){ LY.stylefin=!LY.stylefin; syncViewBtns(); render(); }},
   {id:'bathloft', title:'Toggle bath loft split', run:function(){ LY.bathloft=!LY.bathloft; var cb=document.getElementById('ly_bathloft'); if(cb)cb.checked=!!LY.bathloft; render(); }},
   {id:'names', title:'Toggle room names', run:function(){ LY.names=!LY.names; syncViewBtns(); render(); }},
   {id:'codes', title:'Toggle door / window codes (3D)', run:function(){ LY.codes=!LY.codes; syncViewBtns(); render(); }},
