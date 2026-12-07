@@ -292,6 +292,12 @@
   }
   .modal{ position:fixed; inset:0; background:var(--overlay); display:none; align-items:center; justify-content:center; z-index:50; }
   .modal.show{ display:flex; }
+  .modal .pjbox{ max-width:560px; width:92%; max-height:88vh; overflow:auto; }
+  .pjgrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:10px; font-size:12px; }
+  .pjgrid label{ display:flex; flex-direction:column; gap:3px; }
+  .pjgrid input,.pjgrid select{ padding:6px; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--input-text); }
+  .pjgrid .pjwide{ grid-column:1 / -1; }
+  .pjgrid .pjsub{ font-weight:600; margin-top:6px; border-top:1px solid var(--border2); padding-top:8px; }
   .modal .box{ background:var(--modal-bg); color:var(--modal-text); border:1px solid var(--modal-border); border-radius:14px; padding:16px; width:82%; max-width:320px; }
   .modal input{ width:100%; font-size:15px; padding:10px; margin:8px 0 12px; }
   .modal .row{ display:flex; gap:8px; justify-content:flex-end; }
@@ -751,7 +757,7 @@
     <div id="shareHint" class="hint" style="display:none"></div>
     <details id="sec-export"><summary>📄 Sheet / export / share</summary>
     <div style="font-size:12px;margin:6px 0;">Project name: <input id="pname" style="width:60%;padding:6px;border:1px solid #cfd8dc;border-radius:8px;"></div>
-    <div class="bar"><button id="printbtn">🖨 Print / PDF (title block)</button><button id="dxfbtn">📐 Export DXF</button><button id="lspbtn">📜 Export AutoLISP</button><button id="objbtn">🧊 Export OBJ (3D)</button><button id="viewerbtn">🔗 Share 3D viewer</button><button id="bimjsonbtn" title="Phase 1 parallel BIM model JSON">🏗 Export BIM JSON</button><button id="pngElec2">🖼️ Electrical PNG</button><button id="pdfElec2">📄 Electrical PDF</button></div>
+    <div class="bar"><button id="projbtn">⚙ Project settings</button><button id="printbtn">🖨 Print / PDF (title block)</button><button id="dxfbtn">📐 Export DXF</button><button id="lspbtn">📜 Export AutoLISP</button><button id="objbtn">🧊 Export OBJ (3D)</button><button id="viewerbtn">🔗 Share 3D viewer</button><button id="bimjsonbtn" title="Phase 1 parallel BIM model JSON">🏗 Export BIM JSON</button><button id="pngElec2">🖼️ Electrical PNG</button><button id="pdfElec2">📄 Electrical PDF</button></div>
     <div class="bar" style="margin-top:6px;"><button id="btnSheetNotes" class="on">📝 Generate sheet notes</button><button id="btnRenameGlobal">🔤 Global rename…</button><button id="btnCmdPal">⌘ Command palette</button></div>
     <div id="sheetNotes" class="hint" style="display:none;margin-top:8px;max-height:180px;overflow:auto;white-space:pre-wrap;font-size:11px"></div>
     <div style="font-size:12px;margin:10px 0 4px;color:var(--muted)">Share (static / S3 — plan rides in the link; no login)</div>
@@ -942,6 +948,33 @@
   <label for="mkinput" style="display:block;font-size:14px;font-weight:600;">Markup text</label>
   <input id="mkinput" placeholder="e.g. Move door here">
   <div class="row"><button id="mkCancel">Cancel</button><button id="mkSave" class="on">Place</button></div>
+</div></div>
+
+<div class="modal" id="pjmodal" role="dialog" aria-modal="true" aria-labelledby="pjTitle"><div class="box pjbox">
+  <div id="pjTitle" style="font-size:14px;font-weight:600;">Project settings</div>
+  <div class="pjgrid">
+    <label>Project<input id="pj_name"></label>
+    <label>Owner / client<input id="pj_owner"></label>
+    <label>Drawn by<input id="pj_by"></label>
+    <label>Drawing no.<input id="pj_dwg"></label>
+    <label>Revision<input id="pj_rev"></label>
+    <label>Units<select id="pj_units"><option value="ftin">Feet-inches</option><option value="mm">Millimetres</option><option value="m">Metres</option></select></label>
+    <label>Stair code<select id="pj_code"><option value="NBC">NBC 2016 (India)</option><option value="IRC">IRC (US)</option></select></label>
+    <label>Exterior wall (in)<input id="pj_wext" type="number" min="2" max="24" step="0.5"></label>
+    <label>Interior wall (in)<input id="pj_wint" type="number" min="2" max="24" step="0.5"></label>
+    <label class="pjwide"><span><input type="checkbox" id="pj_wtrue"> Draw walls at real thickness</span></label>
+    <label>Sheet<select id="pj_sheet"><option>A4</option><option>A3</option><option>A2</option><option>A1</option></select></label>
+    <label>Print scale 1:<select id="pj_scale"><option>50</option><option>75</option><option>100</option><option>150</option><option>200</option></select></label>
+    <div class="pjwide pjsub">Site <span style="color:var(--muted)">(feet, e.g. 34'6")</span></div>
+    <label>Plot length<input id="pj_plotL"></label>
+    <label>Plot width<input id="pj_plotW"></label>
+    <label>Building length<input id="pj_bldgL"></label>
+    <label>Building width<input id="pj_bldgW"></label>
+    <label>Setback<input id="pj_setback"></label>
+    <label>Grid footprint (cols × rows)<span style="display:flex;gap:4px"><input id="pj_bcols" type="number" min="1" style="width:50%"><input id="pj_brows" type="number" min="1" style="width:50%"></span></label>
+    <div class="pjwide"><button type="button" id="pj_fit">Fit grid footprint to building size</button> <span id="pj_fitmsg" style="font-size:11px;color:var(--muted)"></span></div>
+  </div>
+  <div class="row" style="margin-top:12px;"><button id="pjReset">Defaults</button><button id="pjCancel">Cancel</button><button id="pjSave" class="on">Apply</button></div>
 </div></div>
 
 <div class="modal" id="renmodal"><div class="box">
@@ -5305,10 +5338,40 @@ var sh=document.getElementById('sunhour'); if(sh){ sh.value=sunHour; sh.oninput=
   var fs=document.getElementById('finishSel'); if(fs){ fs.value=finishVariant; fs.onchange=function(){ applyFinishVariant(fs.value); render(); }; }
   if(typeof refreshRoomKey==='function') refreshRoomKey();
 })();
-function updateSchedule(){ var el=document.getElementById('sched'); if(!el)return; var h='<table style="width:100%;border-collapse:collapse;font-size:11px"><tr style="text-align:left"><th>ID</th><th>Type</th><th>Where</th><th>Detail</th></tr>';
-  doors.forEach(function(v,k){ var a=k.split(':'),t=a[0]; var sw=(t==='h')?((v.s===0||v.s===2)?'swings down':'swings up'):((v.s===0||v.s===2)?'swings right':'swings left'); h+='<tr><td>'+doorCode(v,k)+'</td><td>'+(isCompoundEdge(k)?'Gate':'Door')+'</td><td>'+(t==='h'?'H':'V')+' '+a[1]+','+a[2]+'</td><td>'+sw+'</td></tr>'; });
-  windows.forEach(function(ty,k){ var a=k.split(':'); h+='<tr><td>'+winCode(k)+'</td><td>'+winKindName(ty)+'</td><td>'+(a[0]==='h'?'H':'V')+' '+a[1]+','+a[2]+'</td><td>window</td></tr>'; });
-  h+='</table>'; el.innerHTML=h; }
+// ---- Door / window schedule with sizes (#9) ----
+var DOOR_H_FT=7, WIN_NOM={S:[4,3],A:[4,3],F:[4,3],C:[4,3],V:[2,6]}; // [height, sill] ft, nominal
+function openingWidthFt(k, ty){ var w=ftPerCell; if(ty!=null&&winAspect(ty)==='vertical') w=ftPerCell*0.52; return w; }
+function roomNameAt(c,r){ var rm=(computeRooms()||[]).filter(function(x){ return x.cells.some(function(q){ return q[0]===c&&q[1]===r; }); })[0]; return rm&&rm.label?rm.label:''; }
+function openingRooms(k){ var sc=edgeSideCells(k), a=cellInGrid(sc[0][0],sc[0][1])?roomNameAt(sc[0][0],sc[0][1]):'', b=cellInGrid(sc[1][0],sc[1][1])?roomNameAt(sc[1][0],sc[1][1]):''; return [a,b].filter(Boolean).join(' / ')||'Outside'; }
+function scheduleData(){
+  var D=[], W=[];
+  doors.forEach(function(v,k){ var gate=isCompoundEdge(k); D.push({code:doorCode(v,k), type:gate?('Gate '+(doorGateKind(v,k)||'')).trim():'Door (single leaf)', w:openingWidthFt(k), h:gate?SITE.compoundH||5:DOOR_H_FT, where:openingRooms(k), thk:wallThkIn(k)}); });
+  windows.forEach(function(ty,k){ var t=winType(ty), nm=WIN_NOM[t]||WIN_NOM.S; W.push({code:winCode(k), type:winKindName(ty), w:openingWidthFt(k,ty), h:nm[0], sill:nm[1], where:openingRooms(k), grill:winHasGrill(ty), chajja:winHasChajja(ty)}); });
+  function byCode(a,b){ return String(a.code).localeCompare(String(b.code),undefined,{numeric:true}); }
+  D.sort(byCode); W.sort(byCode);
+  // grouped (type + size) counts, like a drawing-sheet schedule
+  function group(list, keyf){ var g={}, out=[]; list.forEach(function(x){ var k=keyf(x); if(!g[k]){ g[k]={row:x, n:0, codes:[]}; out.push(g[k]); } g[k].n++; g[k].codes.push(x.code); }); return out; }
+  return {doors:D, windows:W,
+    doorGroups:group(D,function(x){ return x.type+'|'+x.w+'|'+x.h; }),
+    winGroups:group(W,function(x){ return x.type+'|'+x.w+'|'+x.h+'|'+x.sill; })};
+}
+function scheduleHtml(compact){
+  var S=scheduleData(), td='style="border-bottom:1px solid #cfd8dc;padding:2px 4px"', h='';
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11px"><tr style="text-align:left"><th>Mark</th><th>Type</th><th>W × H</th><th>Qty</th>'+(compact?'':'<th>Location</th>')+'</tr>';
+  S.doorGroups.forEach(function(g){ var r=g.row; h+='<tr><td '+td+'>'+esc(g.codes.join(', '))+'</td><td '+td+'>'+esc(r.type)+'</td><td '+td+'>'+fmtLen(r.w)+' × '+fmtLen(r.h)+'</td><td '+td+'>'+g.n+'</td>'+(compact?'':'<td '+td+'>'+esc(S.doors.filter(function(d){return g.codes.indexOf(d.code)>=0;}).map(function(d){return d.where;}).join('; '))+'</td>')+'</tr>'; });
+  S.winGroups.forEach(function(g){ var r=g.row; h+='<tr><td '+td+'>'+esc(g.codes.join(', '))+'</td><td '+td+'>'+esc(r.type)+' · sill '+fmtLen(r.sill)+'</td><td '+td+'>'+fmtLen(r.w)+' × '+fmtLen(r.h)+'</td><td '+td+'>'+g.n+'</td>'+(compact?'':'<td '+td+'>'+esc(S.windows.filter(function(d){return g.codes.indexOf(d.code)>=0;}).map(function(d){return d.where;}).join('; '))+'</td>')+'</tr>'; });
+  h+='</table><div style="font-size:10px;color:#78909c;margin-top:4px">Widths are clear openings on the '+fmtLen(ftPerCell)+' grid; heights/sills nominal. '+esc(unitsNote())+'.</div>';
+  return h;
+}
+function scheduleCsv(){
+  var S=scheduleData(), L=[['Mark','Category','Type','Width','Height','Sill','Location','Wall thickness'].join(',')];
+  function c(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+  S.doors.forEach(function(d){ L.push([d.code,'Door',d.type,fmtLen(d.w),fmtLen(d.h),'',d.where,fmtIn(d.thk)].map(c).join(',')); });
+  S.windows.forEach(function(w){ L.push([w.code,'Window',w.type,fmtLen(w.w),fmtLen(w.h),fmtLen(w.sill),w.where,''].map(c).join(',')); });
+  return L.join('\n');
+}
+function downloadScheduleCsv(){ var blob=new Blob([scheduleCsv()],{type:'text/csv'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(projectName||'plan').replace(/[^\w\-]+/g,'_')+'_door_window_schedule.csv'; a.click(); toast('Schedule CSV downloaded'); }
+function updateSchedule(){ var el=document.getElementById('sched'); if(!el)return; el.innerHTML=scheduleHtml(false)+'<div style="margin-top:6px"><button type="button" id="schedCsv">⬇ Schedule CSV</button></div>'; var b=document.getElementById('schedCsv'); if(b) b.onclick=downloadScheduleCsv; }
 function updateBOQ(){ var el=document.getElementById('boq'); if(!el)return; var fc={}; furniture.forEach(function(v){ fc[v.t]=(fc[v.t]||0)+1; });
   var NAMES={bed:'Beds',sofa:'Sofas',chair:'Chairs',table:'Tables',dining:'Dining tables',wardrobe:'Wardrobes',dresser:'Dressers',tv:'TV units',counter:'Counter units',stove:'Stoves',sink:'Sinks',fridge:'Fridges',wc:'WCs',basin:'Wash basins',shower:'Showers',tub:'Bathtubs',plant:'Plants',fan:'Ceiling fans',light:'Lights',desk:'Desks',shelf:'Shelves',rug:'Rugs',swing:'Swings',partition:'Partitions',car:'Cars',outlet:'Electrical outlets',ac:'AC units',shaft:'Service shafts',column:'Columns'};
   var wc={S:0,A:0,V:0,F:0,C:0}; windows.forEach(function(t){ var k=winType(t); wc[k]=(wc[k]||0)+1; });
@@ -5323,11 +5386,54 @@ function updateBOQ(){ var el=document.getElementById('boq'); if(!el)return; var 
   if(wc.C) h+='<tr><td>Clerestory (slider + upper)</td><td>'+wc.C+'</td></tr>';
   h+='<tr><td>Staircases</td><td>'+(stairs.size?1:0)+'</td></tr>';
   h+='</table>'; el.innerHTML=h; }
-function printPlan(){ var s=document.getElementById('svg').cloneNode(true); s.querySelectorAll('.edgehot,.cellhot,.doorhit,.winhit,.railhit,.notepin').forEach(function(n){n.remove();}); s.setAttribute('width',OUTW); s.setAttribute('height',OUTH); s.removeAttribute('style'); s.setAttribute('class','');
+// ---- Print sheet: ISO paper, true scale, title block, scale bar, schedule (#8) ----
+function scaleBarSvg(mmPerFt){
+  // graphic scale bar in paper mm: 0..5 m (metric) or 0..20 ft
+  var metric=isMetric(), seg=metric?1/0.3048:5, n=metric?5:4, unit=metric?'m':'ft', segMm=seg*mmPerFt, w=segMm*n, h=2.4, out='';
+  out+='<svg xmlns="http://www.w3.org/2000/svg" width="'+(w+14)+'mm" height="10mm" viewBox="-2 -5 '+(w+14)+' 10" style="display:block">';
+  for(var i=0;i<n;i++) out+='<rect x="'+(i*segMm)+'" y="0" width="'+segMm+'" height="'+h+'" fill="'+(i%2?'#fff':'#263238')+'" stroke="#263238" stroke-width="0.2"/>';
+  for(i=0;i<=n;i++) out+='<text x="'+(i*segMm)+'" y="-1" font-size="2.2" text-anchor="middle" font-family="Arial">'+(metric?i:i*seg)+'</text>';
+  out+='<text x="'+(w+3)+'" y="2.2" font-size="2.4" font-family="Arial">'+unit+'</text></svg>';
+  return out;
+}
+function printPlan(){
+  var s=document.getElementById('svg').cloneNode(true); s.querySelectorAll('.edgehot,.cellhot,.doorhit,.winhit,.railhit,.notepin').forEach(function(n){n.remove();});
+  s.removeAttribute('style'); s.setAttribute('class','');
+  var vb=(s.getAttribute('viewBox')||('0 0 '+OUTW+' '+OUTH)).split(/[\s,]+/).map(Number), vbW=vb[2]||OUTW, vbH=vb[3]||OUTH;
+  var sheet=SHEETS[PROJ.sheet]||SHEETS.A3, scale=PROJ.scale||100, margin=10, tbW=78;
+  var mmPerFt=MM_PER_FT/scale, planW=vbW/pxPerFt()*mmPerFt, planH=vbH/pxPerFt()*mmPerFt;
+  function fits(pw,ph){ return planW<=pw-2*margin-tbW-4 && planH<=ph-2*margin; }
+  var land=[sheet[0],sheet[1]], port=[sheet[1],sheet[0]], pg=fits(land[0],land[1])?land:(fits(port[0],port[1])?port:null), nts=false;
+  if(!pg){ pg=land; nts=true; var k=Math.min((pg[0]-2*margin-tbW-4)/planW,(pg[1]-2*margin)/planH); planW*=k; planH*=k; mmPerFt*=k; }
+  s.setAttribute('width',planW.toFixed(2)+'mm'); s.setAttribute('height',planH.toFixed(2)+'mm');
   var w=window.open('','_blank'); if(!w){ toast('Allow pop-ups to print/PDF'); return; }
-  var date=new Date().toLocaleDateString(); var svgStr=new XMLSerializer().serializeToString(s); var title=esc(projectName||'Floor Plan');
-  var sheet='<div style="border:2px solid #263238;margin:14px;font-family:Arial"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263238;padding:8px 14px"><div style="font-size:18px;font-weight:bold">'+title+'</div><div style="font-size:12px;color:#455">Floor Plan</div></div><div style="padding:10px;text-align:center">'+svgStr+'</div><div style="display:flex;justify-content:space-between;border-top:1px solid #263238;padding:6px 14px;font-size:11px;color:#455"><span>Scale: 1 cell = '+ftPerCell+' ft</span><span>North: main door faces '+mainFace+'</span><span>Date: '+date+'</span></div></div>';
-  w.document.write('<html><head><title>'+title+'</title></head><body style="margin:0">'+sheet+'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},250);}</scr'+'ipt></body></html>'); w.document.close(); }
+  var svgStr=new XMLSerializer().serializeToString(s), title=esc(projectName||'Floor Plan'), date=new Date().toLocaleDateString('en-GB');
+  var orient=pg[0]>pg[1]?'landscape':'portrait';
+  function row(k,v){ return '<tr><td class="k">'+k+'</td><td>'+v+'</td></tr>'; }
+  var tb='<div class="tb">'
+    +'<div class="tbh">'+title+'</div>'
+    +'<table>'+row('Drawing','Ground floor plan')+row('Drg no.',esc(PROJ.dwg))+row('Rev',esc(PROJ.rev))+row('Scale',nts?'NOT TO SCALE (fitted)':'1:'+scale+' @ '+esc(PROJ.sheet))+row('Date',date)
+    +(PROJ.owner?row('Owner',esc(PROJ.owner)):'')+(PROJ.by?row('Drawn',esc(PROJ.by)):'')
+    +row('Plot',fmtLen(SITE.plotL)+' × '+fmtLen(SITE.plotW))+row('Building',fmtLen(SITE.bldgL)+' × '+fmtLen(SITE.bldgW))
+    +row('Walls',fmtIn(PROJ.wallExt)+' ext · '+fmtIn(PROJ.wallInt)+' int')+row('Stair code',esc(stairCode().name))+'</table>'
+    +'<div class="sb">'+(nts?'':scaleBarSvg(mmPerFt))+'</div>'
+    +'<div class="nt">NOTES<br>1. '+esc(unitsNote())+'.<br>2. Do not scale; use written dimensions.<br>3. North as shown by arrow.<br>4. Door/window schedule on sheet 2.</div>'
+    +'</div>';
+  var p1='<section class="pg"><div class="frame"><div class="plan">'+svgStr+'</div>'+tb+'</div></section>';
+  var p2='<section class="pg"><div class="frame col"><div class="tbh">'+title+' — Door &amp; window schedule <span style="font-weight:400;font-size:9pt">('+esc(PROJ.dwg)+'-S · '+esc(PROJ.rev)+')</span></div>'+scheduleHtml(false)+'</div></section>';
+  var css='@page{size:'+PROJ.sheet+' '+orient+';margin:0}html,body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#263238}'
+    +'.pg{width:'+pg[0]+'mm;height:'+pg[1]+'mm;box-sizing:border-box;padding:'+margin+'mm;page-break-after:always;overflow:hidden}'
+    +'.frame{width:100%;height:100%;box-sizing:border-box;border:0.5mm solid #263238;display:flex}.frame.col{flex-direction:column;padding:4mm;gap:3mm}'
+    +'.plan{flex:1;display:flex;align-items:center;justify-content:center}'
+    +'.tb{width:'+tbW+'mm;border-left:0.35mm solid #263238;display:flex;flex-direction:column;font-size:8pt}'
+    +'.tbh{font-weight:700;font-size:12pt;padding:3mm;border-bottom:0.25mm solid #263238}.tb table{border-collapse:collapse;width:100%}'
+    +'.tb td{border-bottom:0.15mm solid #b0bec5;padding:1.2mm 2mm;vertical-align:top}.tb td.k{color:#607d8b;width:22mm}'
+    +'.sb{padding:3mm 2mm}.nt{margin-top:auto;padding:2mm;border-top:0.25mm solid #263238;font-size:7pt;line-height:1.5}'
+    +'@media screen{body{background:#9aa}.pg{background:#fff;margin:8mm auto;box-shadow:0 2px 12px rgba(0,0,0,.3)}}';
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+title+' — '+esc(PROJ.dwg)+'</title><style>'+css+'</style></head><body>'+p1+p2+'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},300);}</scr'+'ipt></body></html>');
+  w.document.close();
+  if(nts) toast('Plan does not fit '+PROJ.sheet+' at 1:'+scale+' — printed fitted (NTS)');
+}
 var pb=document.getElementById('printbtn'); if(pb)pb.onclick=printPlan;
 document.getElementById('btniso').onclick=function(){ isoView=!isoView; if(isoView&&fpView) fpView=false; syncIsoChrome(); var ap=document.getElementById('apal'); if(ap&&!viewOnly) ap.classList.toggle('show', isoView||mode==='animate'); render(); };
 var isoh=document.getElementById('isoh'); if(isoh)isoh.oninput=function(){ isoWallH=parseFloat(isoh.value)||0.62; if(isoView)render(); };
@@ -5851,6 +5957,9 @@ var CAD_LAYERS=[
   ['A-WALL',7,'Walls (cut)'],['A-DOOR',1,'Doors + swings'],['A-GLAZ',5,'Windows'],['A-FLOR-STRS',6,'Stairs'],
   ['A-ANNO-TEXT',3,'Room names, tags'],['A-ANNO-DIMS',2,'Dimensions'],['A-SITE',8,'Plot / compound'],['A-ANNO-TTLB',7,'Title block']
 ];
+function cadAscii(str){ // R12 DXF / LISP text is ANSI: keep it to plain ASCII
+  return String(str).replace(/[\r\n]+/g,' ').replace(/[·•]/g,'-').replace(/[″“”]/g,'"').replace(/[′‘’]/g,"'").replace(/×/g,'x').replace(/²/g,'2').replace(/[–—]/g,'-').replace(/[^\x20-\x7e]/g,'');
+}
 function cadScale(){ return isMetric()?MM_PER_FT:1; }           // drawing units per foot
 function cadInsUnits(){ return isMetric()?4:2; }                 // $INSUNITS 4=mm, 2=feet
 // grid px (SVG) -> CAD units, Y up
@@ -5888,7 +5997,7 @@ function exportDXF(){
   function line(a,b,layer){ g(0,'LINE'); g(8,layer); g(10,num(a[0])); g(20,num(a[1])); g(30,0); g(11,num(b[0])); g(21,num(b[1])); g(31,0); }
   function poly(ptsArr,layer){ g(0,'POLYLINE'); g(8,layer); g(66,1); g(10,0); g(20,0); g(30,0); g(70,1);
     ptsArr.forEach(function(p){ g(0,'VERTEX'); g(8,layer); g(10,num(p[0])); g(20,num(p[1])); g(30,0); }); g(0,'SEQEND'); g(8,layer); }
-  function text(p,h,str,layer,center){ g(0,'TEXT'); g(8,layer); g(10,num(p[0])); g(20,num(p[1])); g(30,0); g(40,num(h)); g(1,String(str).replace(/[\r\n]+/g,' ').slice(0,250));
+  function text(p,h,str,layer,center){ g(0,'TEXT'); g(8,layer); g(10,num(p[0])); g(20,num(p[1])); g(30,0); g(40,num(h)); g(1,cadAscii(str).slice(0,250));
     if(center){ g(72,1); g(73,2); g(11,num(p[0])); g(21,num(p[1])); g(31,0); } }
   function arc(c,r,a0,a1,layer){ g(0,'ARC'); g(8,layer); g(10,num(c[0])); g(20,num(c[1])); g(30,0); g(40,num(r)); g(50,num(a0)); g(51,num(a1)); }
   function wallRect(A,B,t,ht,layer,extA,extB){ // A,B in CAD units; ht = half thickness
@@ -6896,7 +7005,7 @@ function exportAutoLISP(){
   var L=[]; function w(s){L.push(s);}
   var name=(projectName||'FloorPlan').replace(/[^\w\- ]+/g,'_');
   function P(p){ return '(list '+p[0].toFixed(3)+' '+p[1].toFixed(3)+')'; }
-  function q(str){ return '"'+String(str).replace(/["\\]/g,'')+'"'; }
+  function q(str){ return '"'+cadAscii(str).replace(/["\\]/g,'')+'"'; }
   var tagH=isMetric()?120:0.35, tH=isMetric()?200:0.6;
   w('; Floor Plan Studio -> AutoCAD AutoLISP');
   w('; Project: '+name+' | '+unitsNote()+' | INSUNITS '+cadInsUnits());
@@ -6923,6 +7032,40 @@ function exportAutoLISP(){
   toast('AutoLISP exported — load in AutoCAD, run FPS-DRAW');
 }
 var lspb=document.getElementById('lspbtn'); if(lspb)lspb.onclick=exportAutoLISP;
+// ---- Project settings dialog (#10) ----
+function openProj(){
+  if(viewOnly){ toast('View-only plan'); return; }
+  var s=PROJ.site||SITE_DEFAULT, $=function(id){ return document.getElementById(id); };
+  $('pj_name').value=projectName||''; $('pj_owner').value=PROJ.owner; $('pj_by').value=PROJ.by; $('pj_dwg').value=PROJ.dwg; $('pj_rev').value=PROJ.rev;
+  $('pj_units').value=PROJ.units; $('pj_code').value=PROJ.code; $('pj_wext').value=PROJ.wallExt; $('pj_wint').value=PROJ.wallInt; $('pj_wtrue').checked=PROJ.wallTrue;
+  $('pj_sheet').value=PROJ.sheet; $('pj_scale').value=String(PROJ.scale);
+  $('pj_plotL').value=fmtFtInImperial(s.plotL); $('pj_plotW').value=fmtFtInImperial(s.plotW); $('pj_bldgL').value=fmtFtInImperial(s.bldgL); $('pj_bldgW').value=fmtFtInImperial(s.bldgW);
+  $('pj_setback').value=fmtFtInImperial(s.setback)||'0'; $('pj_bcols').value=s.bCols; $('pj_brows').value=s.bRows; $('pj_fitmsg').textContent='';
+  $('pjmodal').classList.add('show'); setTimeout(function(){ $('pj_name').focus(); },0);
+}
+function closeProj(){ document.getElementById('pjmodal').classList.remove('show'); }
+function _pjFt(id, def){ var v=document.getElementById(id).value, u=PROJ.units; PROJ.units='ftin'; var f=parseFtIn(v); PROJ.units=u; return f!=null?f:def; }
+function saveProj(){
+  var $=function(id){ return document.getElementById(id); }, s0=PROJ.site||SITE_DEFAULT;
+  pushHist();
+  var n={units:$('pj_units').value, code:$('pj_code').value, wallExt:$('pj_wext').value, wallInt:$('pj_wint').value, wallTrue:$('pj_wtrue').checked,
+    sheet:$('pj_sheet').value, scale:$('pj_scale').value, dwg:$('pj_dwg').value, owner:$('pj_owner').value, by:$('pj_by').value, rev:$('pj_rev').value,
+    site:{plotL:_pjFt('pj_plotL',s0.plotL), plotW:_pjFt('pj_plotW',s0.plotW), bldgL:_pjFt('pj_bldgL',s0.bldgL), bldgW:_pjFt('pj_bldgW',s0.bldgW),
+      setback:_pjFt('pj_setback',s0.setback), bCols:+$('pj_bcols').value||s0.bCols, bRows:+$('pj_brows').value||s0.bRows}};
+  applyProj(n);
+  var nm=sanitizePlanText($('pj_name').value,80); if(nm){ projectName=nm; var pe=document.getElementById('pname'); if(pe) pe.value=nm; }
+  closeProj(); invalidateRooms(); saveLS(); render(); if(typeof runAnalyze==='function') try{ runAnalyze(); }catch(e){}
+  toast('Project settings applied');
+}
+(function initProj(){
+  var $=function(id){ return document.getElementById(id); }; if(!$('pjmodal')) return;
+  $('pjCancel').onclick=closeProj; $('pjSave').onclick=saveProj;
+  $('pjReset').onclick=function(){ var d=defaultProj(); ['units','code','sheet'].forEach(function(k){ $('pj_'+k).value=d[k]; }); $('pj_wext').value=d.wallExt; $('pj_wint').value=d.wallInt; $('pj_wtrue').checked=true; $('pj_scale').value=String(d.scale); };
+  $('pj_fit').onclick=function(){ var w=_pjFt('pj_bldgW',SITE.bldgW), l=_pjFt('pj_bldgL',SITE.bldgL), c=Math.max(1,Math.min(COLS-1,Math.round(w/ftPerCell))), r=Math.max(1,Math.min(ROWS-1,Math.round(l/ftPerCell)));
+    $('pj_bcols').value=c; $('pj_brows').value=r; $('pj_fitmsg').textContent='→ '+c+'×'+r+' cells = '+fmtFtInImperial(c*ftPerCell)+' × '+fmtFtInImperial(r*ftPerCell)+(Math.abs(c*ftPerCell-w)>0.01||Math.abs(r*ftPerCell-l)>0.01?' (nearest whole cells)':''); };
+  $('pjmodal').addEventListener('keydown',function(e){ if(e.key==='Escape'){ e.stopPropagation(); closeProj(); } if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){ e.preventDefault(); saveProj(); } });
+  var b=$('projbtn'); if(b) b.onclick=openProj;
+})();
 
 // ---- #2 Flythrough: animate first-person camera along recorded walk ----
 var flyRAF=null;
@@ -7161,6 +7304,8 @@ var CMD_ITEMS=[
   {id:'anim-rail', title:'Animate porch sliding rail', run:function(){ animRails(); }},
   {id:'fly', title:'Flythrough (recorded walk)', run:function(){ if(flyRAF)stopFlythrough(); else playFlythrough(); }},
   {id:'dxf', title:'Export DXF', run:function(){exportDXF();}},
+  {id:'project', title:'Project settings (units, code, walls, site, sheet)', run:function(){openProj();}},
+  {id:'units', title:'Toggle units ft-in / mm', run:function(){ pushHist(); PROJ.units=PROJ.units==='ftin'?'mm':'ftin'; saveLS(); render(); toast('Units: '+PROJ.units); }},
   {id:'notes', title:'Generate sheet notes', run:function(){generateSheetNotes();}},
   {id:'rename', title:'Global rename…', run:function(){document.getElementById('btnRenameGlobal').click();}},
   {id:'share', title:'Copy share link', run:function(){doCopyShare(false);}},
