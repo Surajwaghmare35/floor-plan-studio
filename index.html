@@ -199,6 +199,7 @@
   .stairbar .sgrp{ display:inline-flex; flex-wrap:wrap; gap:3px; align-items:center; }
   .stairplace{ display:none; }
   svg{ touch-action:manipulation; }
+  #svg{ touch-action:pan-x pan-y; }
   .edgehot,.cellhot{ fill:#000; fill-opacity:0; cursor:pointer; }
   svg.mode-edge .cellhot{ pointer-events:none; }
   svg.mode-cell .edgehot{ pointer-events:none; }
@@ -292,6 +293,9 @@
   }
   .modal{ position:fixed; inset:0; background:var(--overlay); display:none; align-items:center; justify-content:center; z-index:50; }
   .modal.show{ display:flex; }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  button:focus:not(:focus-visible){ outline:none; }
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; animation:none !important; } }
   .modal .pjbox{ max-width:560px; width:92%; max-height:88vh; overflow:auto; }
   .pjgrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:10px; font-size:12px; }
   .pjgrid label{ display:flex; flex-direction:column; gap:3px; }
@@ -366,8 +370,8 @@
    <div class="tb-brand">Floor Plan Studio<span class="sub">Draughting</span></div>
    <div class="tb-title" id="tbtitle">My Home Plan · <b>Duplex 3BHK + 1BHK</b> · plot 84′×39′</div>
    <div class="tb-edit edit-only">
-     <button type="button" class="kbtn" id="tbUndo" title="Undo">Undo</button>
-     <button type="button" class="kbtn" id="tbRedo" title="Redo">Redo</button>
+     <button type="button" class="kbtn" id="tbUndo" title="Undo" aria-label="Undo">Undo</button>
+     <button type="button" class="kbtn" id="tbRedo" title="Redo" aria-label="Redo">Redo</button>
    </div>
    <button class="kbtn" id="btnCmdPalTop" type="button">Search &amp; commands<kbd>⌘K</kbd></button>
    <div class="seg" id="themeSeg">
@@ -388,16 +392,16 @@
  <div class="appbody">
  <div class="activitybar">
 
-   <button class="ab-btn on" data-g="draw" title="Draw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h16"/><path d="M6 20V8h5v12M13 20V4h5v16"/></svg><span class="tip">Draw · walls, doors, windows</span></button>
-   <button class="ab-btn" data-g="furnish" title="Furnish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M3 11h18v6H3z"/><path d="M6 17v2M18 17v2"/></svg><span class="tip">Furnish · furniture &amp; templates</span></button>
-   <button class="ab-btn" data-g="annotate" title="Annotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="tip">Annotate · labels, sizes, measure</span></button>
-   <button class="ab-btn" data-g="inspect" title="Inspect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><span class="tip">Inspect · properties &amp; tree</span></button>
-   <button class="ab-btn" data-g="analyze" title="Analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="tip">Analyze · scorecard &amp; issues</span></button>
-   <button class="ab-btn" data-g="site" title="Site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 4h18v16H3z"/><path d="M3 9h18M9 4v16"/></svg><span class="tip">Site &amp; areas</span></button>
-   <button class="ab-btn" data-g="view" title="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span class="tip">View · 2D/3D, layers</span></button>
-   <button class="ab-btn" data-g="share" title="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v13M7 8l5-5 5 5"/></svg><span class="tip">Share &amp; export</span></button>
+   <button class="ab-btn on" data-g="draw" title="Draw" aria-label="Draw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20h16"/><path d="M6 20V8h5v12M13 20V4h5v16"/></svg><span class="tip">Draw · walls, doors, windows</span></button>
+   <button class="ab-btn" data-g="furnish" title="Furnish" aria-label="Furnish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M3 11h18v6H3z"/><path d="M6 17v2M18 17v2"/></svg><span class="tip">Furnish · furniture &amp; templates</span></button>
+   <button class="ab-btn" data-g="annotate" title="Annotate" aria-label="Annotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="tip">Annotate · labels, sizes, measure</span></button>
+   <button class="ab-btn" data-g="inspect" title="Inspect" aria-label="Inspect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><span class="tip">Inspect · properties &amp; tree</span></button>
+   <button class="ab-btn" data-g="analyze" title="Analyze" aria-label="Analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="tip">Analyze · scorecard &amp; issues</span></button>
+   <button class="ab-btn" data-g="site" title="Site" aria-label="Site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 4h18v16H3z"/><path d="M3 9h18M9 4v16"/></svg><span class="tip">Site &amp; areas</span></button>
+   <button class="ab-btn" data-g="view" title="View" aria-label="View"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span class="tip">View · 2D/3D, layers</span></button>
+   <button class="ab-btn" data-g="share" title="Share" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v13M7 8l5-5 5 5"/></svg><span class="tip">Share &amp; export</span></button>
    <div style="flex:1"></div>
-   <button class="ab-btn ab-bottom" id="abToggle" title="Toggle sidebar">⬅</button>
+   <button class="ab-btn ab-bottom" id="abToggle" title="Toggle sidebar" aria-label="Toggle sidebar">⬅</button>
 
  </div>
  <div class="panel-left">
@@ -757,7 +761,7 @@
     <div id="shareHint" class="hint" style="display:none"></div>
     <details id="sec-export"><summary>📄 Sheet / export / share</summary>
     <div style="font-size:12px;margin:6px 0;">Project name: <input id="pname" style="width:60%;padding:6px;border:1px solid #cfd8dc;border-radius:8px;"></div>
-    <div class="bar"><button id="projbtn">⚙ Project settings</button><button id="printbtn">🖨 Print / PDF (title block)</button><button id="dxfbtn">📐 Export DXF</button><button id="lspbtn">📜 Export AutoLISP</button><button id="objbtn">🧊 Export OBJ (3D)</button><button id="viewerbtn">🔗 Share 3D viewer</button><button id="bimjsonbtn" title="Phase 1 parallel BIM model JSON">🏗 Export BIM JSON</button><button id="pngElec2">🖼️ Electrical PNG</button><button id="pdfElec2">📄 Electrical PDF</button></div>
+    <div class="bar"><button id="projbtn">⚙ Project settings</button><button id="printbtn">🖨 Print / PDF (title block)</button><button id="dxfbtn">📐 Export DXF</button><button id="lspbtn">📜 Export AutoLISP</button><button id="objbtn">🧊 Export OBJ (3D)</button><button id="viewerbtn">🔗 Share 3D viewer</button><button id="bimjsonbtn" title="Phase 1 parallel BIM model JSON" aria-label="Phase 1 parallel BIM model JSON">🏗 Export BIM JSON</button><button id="pngElec2">🖼️ Electrical PNG</button><button id="pdfElec2">📄 Electrical PDF</button></div>
     <div class="bar" style="margin-top:6px;"><button id="btnSheetNotes" class="on">📝 Generate sheet notes</button><button id="btnRenameGlobal">🔤 Global rename…</button><button id="btnCmdPal">⌘ Command palette</button></div>
     <div id="sheetNotes" class="hint" style="display:none;margin-top:8px;max-height:180px;overflow:auto;white-space:pre-wrap;font-size:11px"></div>
     <div style="font-size:12px;margin:10px 0 4px;color:var(--muted)">Share (static / S3 — plan rides in the link; no login)</div>
@@ -816,50 +820,50 @@
  <div class="panel-right">
   <div class="canvas-chrome" id="canvasChrome">
   <div class="viewbar">
-    <button id="btnpanel" title="Hide / show controls">☰</button>
-    <button id="zout" title="Zoom out">−</button>
+    <button id="btnpanel" title="Hide / show controls" aria-label="Hide / show controls">☰</button>
+    <button id="zout" title="Zoom out" aria-label="Zoom out">−</button>
     <span id="zlabel" class="zlabel">100%</span>
-    <button id="zin" title="Zoom in">+</button>
-    <button id="zfit" title="Fit to screen">Fit</button>
-    <button id="btn2d" class="on" title="2D plan">2D</button>
-    <button id="btn3d" title="3D orbit">3D</button>
-    <button id="btnElecView" title="Show only electrical points (2D plan)">Elec</button>
-    <span class="isoctl iso-cam"><button id="btnStairFloors" title="Cycle stair stack: GF → G+1 → G+2">G+</button><button id="isoTop" title="Top view">⬇</button><button id="isoIso" title="Isometric">◈</button><button id="isoRotL" title="Rotate left">⟲</button><button id="isoRotR" title="Rotate right">⟳</button><button id="btnWire" title="Wireframe — edges only">Wire</button><button id="btnFp" title="First-person walk">👁</button><button id="btnFly" title="Flythrough (play recorded walk)">🎬</button></span>
-    <button type="button" id="btnLayers" class="iso-more" title="3D layers: slab, names, rails…">Layers</button>
-    <span class="isoctl iso-layers" id="isoLayerPop"><button id="btnSlab" title="Show / hide building slab" class="on">Slab</button><button id="btnSsRoof" title="Modern look — SS rail on every roof edge (off = 3 ft RCC parapet)">SS roof</button><button id="btnStyleFin" title="Cost-save wall style: hall accent, kitchen splash, bath wet / dado" class="on">Style</button><button id="btnBathSlab" title="Show / hide bath mini-slabs" class="on">Bath</button><button id="btnCompound" title="Show / hide compound wall + gate" class="on">Cmpd</button><button id="btnNames" title="Show / hide room names" class="on">Names</button><button id="btnCodes" title="Show / hide door and window codes in 3D">Codes</button><button id="btnChajja" title="Show / hide chajjas on S / V windows" class="on">Chajja</button><button id="btnGrill" title="Show / hide window grills" class="on">Grill</button><button id="btnSash" title="Show / hide glass / sash (S, A, V, F)" class="on">Sash</button><button id="btnRail" title="Show / hide porch railing" class="on">Rail</button><input id="isoh" type="range" min="0.3" max="1.4" step="0.05" value="0.62" title="3D exaggerate (stack is fixed 7+0.5+3=10.5 ft)"></span>
-    <button id="btnInsp" title="Inspector">Inspector</button>
-    <button id="btnmax" title="Focus canvas — fill the window">⛶</button>
+    <button id="zin" title="Zoom in" aria-label="Zoom in">+</button>
+    <button id="zfit" title="Fit to screen" aria-label="Fit to screen">Fit</button>
+    <button id="btn2d" class="on" title="2D plan" aria-label="2D plan">2D</button>
+    <button id="btn3d" title="3D orbit" aria-label="3D orbit">3D</button>
+    <button id="btnElecView" title="Show only electrical points (2D plan)" aria-label="Show only electrical points (2D plan)">Elec</button>
+    <span class="isoctl iso-cam"><button id="btnStairFloors" title="Cycle stair stack: GF → G+1 → G+2" aria-label="Cycle stair stack: GF → G+1 → G+2">G+</button><button id="isoTop" title="Top view" aria-label="Top view">⬇</button><button id="isoIso" title="Isometric" aria-label="Isometric">◈</button><button id="isoRotL" title="Rotate left" aria-label="Rotate left">⟲</button><button id="isoRotR" title="Rotate right" aria-label="Rotate right">⟳</button><button id="btnWire" title="Wireframe — edges only" aria-label="Wireframe — edges only">Wire</button><button id="btnFp" title="First-person walk" aria-label="First-person walk">👁</button><button id="btnFly" title="Flythrough (play recorded walk)" aria-label="Flythrough (play recorded walk)">🎬</button></span>
+    <button type="button" id="btnLayers" class="iso-more" title="3D layers: slab, names, rails…" aria-label="3D layers: slab, names, rails…">Layers</button>
+    <span class="isoctl iso-layers" id="isoLayerPop"><button id="btnSlab" title="Show / hide building slab" class="on" aria-label="Show / hide building slab">Slab</button><button id="btnSsRoof" title="Modern look — SS rail on every roof edge (off = 3 ft RCC parapet)" aria-label="Modern look — SS rail on every roof edge (off = 3 ft RCC parapet)">SS roof</button><button id="btnStyleFin" title="Cost-save wall style: hall accent, kitchen splash, bath wet / dado" class="on" aria-label="Cost-save wall style: hall accent, kitchen splash, bath wet / dado">Style</button><button id="btnBathSlab" title="Show / hide bath mini-slabs" class="on" aria-label="Show / hide bath mini-slabs">Bath</button><button id="btnCompound" title="Show / hide compound wall + gate" class="on" aria-label="Show / hide compound wall + gate">Cmpd</button><button id="btnNames" title="Show / hide room names" class="on" aria-label="Show / hide room names">Names</button><button id="btnCodes" title="Show / hide door and window codes in 3D" aria-label="Show / hide door and window codes in 3D">Codes</button><button id="btnChajja" title="Show / hide chajjas on S / V windows" class="on" aria-label="Show / hide chajjas on S / V windows">Chajja</button><button id="btnGrill" title="Show / hide window grills" class="on" aria-label="Show / hide window grills">Grill</button><button id="btnSash" title="Show / hide glass / sash (S, A, V, F)" class="on" aria-label="Show / hide glass / sash (S, A, V, F)">Sash</button><button id="btnRail" title="Show / hide porch railing" class="on" aria-label="Show / hide porch railing">Rail</button><input id="isoh" type="range" min="0.3" max="1.4" step="0.05" value="0.62" title="3D exaggerate (stack is fixed 7+0.5+3=10.5 ft)"></span>
+    <button id="btnInsp" title="Inspector" aria-label="Inspector">Inspector</button>
+    <button id="btnmax" title="Focus canvas — fill the window" aria-label="Focus canvas — fill the window">⛶</button>
   </div>
   <div class="stairbar" id="stairbar">
     <span class="sgrp"><span class="lbl">Run</span>
-    <button type="button" data-spl="str" title="Straight on col 12. GF uses 12:16 in the yard; 1st/2nd continue 12:13–15 only">Straight</button>
-    <button type="button" data-spl="se" title="Dogleg along the porch 10:15–12:15, return on col 12">Dogleg</button>
-    <button type="button" data-spl="u" title="U on the porch, return on row 14, landing in the east setback at 13:13">U-porch</button></span>
+    <button type="button" data-spl="str" title="Straight on col 12. GF uses 12:16 in the yard; 1st/2nd continue 12:13–15 only" aria-label="Straight on col 12. GF uses 12:16 in the yard; 1st/2nd continue 12:13–15 only">Straight</button>
+    <button type="button" data-spl="se" title="Dogleg along the porch 10:15–12:15, return on col 12" aria-label="Dogleg along the porch 10:15–12:15, return on col 12">Dogleg</button>
+    <button type="button" data-spl="u" title="U on the porch, return on row 14, landing in the east setback at 13:13" aria-label="U on the porch, return on row 14, landing in the east setback at 13:13">U-porch</button></span>
     <span class="sgrp"><span class="lbl">Tower</span>
-    <button type="button" data-twp="se" title="SE corner — U-porch plus east wrap, mumty at 13:13">SE</button>
-    <button type="button" data-twp="shaft" title="Slim enclosed shaft on col 12">Shaft</button>
-    <button type="button" data-twp="porch" title="Porch tower on cols 10–12, no setback climb">Porch</button>
-    <button type="button" data-twp="sw" title="West porch tower on the 3BHK side">SW</button>
-    <button type="button" id="btnTowerEdit" title="Paint shaft, mumty, and entry openings">Edit</button></span>
+    <button type="button" data-twp="se" title="SE corner — U-porch plus east wrap, mumty at 13:13" aria-label="SE corner — U-porch plus east wrap, mumty at 13:13">SE</button>
+    <button type="button" data-twp="shaft" title="Slim enclosed shaft on col 12" aria-label="Slim enclosed shaft on col 12">Shaft</button>
+    <button type="button" data-twp="porch" title="Porch tower on cols 10–12, no setback climb" aria-label="Porch tower on cols 10–12, no setback climb">Porch</button>
+    <button type="button" data-twp="sw" title="West porch tower on the 3BHK side" aria-label="West porch tower on the 3BHK side">SW</button>
+    <button type="button" id="btnTowerEdit" title="Paint shaft, mumty, and entry openings" aria-label="Paint shaft, mumty, and entry openings">Edit</button></span>
     <span class="sgrp"><span class="lbl">Floors</span>
-    <button type="button" data-sst="1" title="Ground floor stair only">GF</button>
-    <button type="button" data-sst="2" title="Same shaft to 1st floor, then terrace">G+1</button>
-    <button type="button" data-sst="3" title="Same shaft to 1st and 2nd floor, then terrace">G+2</button>
-    <button type="button" id="btnStairClimb" title="Play a person climbing the stacked stair">Play climb</button></span>
+    <button type="button" data-sst="1" title="Ground floor stair only" aria-label="Ground floor stair only">GF</button>
+    <button type="button" data-sst="2" title="Same shaft to 1st floor, then terrace" aria-label="Same shaft to 1st floor, then terrace">G+1</button>
+    <button type="button" data-sst="3" title="Same shaft to 1st and 2nd floor, then terrace" aria-label="Same shaft to 1st and 2nd floor, then terrace">G+2</button>
+    <button type="button" id="btnStairClimb" title="Play a person climbing the stacked stair" aria-label="Play a person climbing the stacked stair">Play climb</button></span>
     <span class="sgrp"><span class="lbl">Stair front</span>
-    <button type="button" data-sfv="open" title="Open dogleg in front of 1BHK hall">Open</button>
-    <button type="button" data-sfv="wall" title="Screen on the stair south face">Wall</button>
-    <button type="button" data-sfv="clere" title="South screen + clerestory">High light</button>
-    <button type="button" data-sfv="vent" title="South screen + ventilator">Vent</button>
-    <button type="button" data-sfv="awn" title="South screen + awning">Awning</button>
-    <button type="button" data-sfv="half" title="3 ft dwarf wall + rail">Half+rail</button>
-    <button type="button" data-sfv="jali" title="Jali screen on the south face">Jali</button></span>
+    <button type="button" data-sfv="open" title="Open dogleg in front of 1BHK hall" aria-label="Open dogleg in front of 1BHK hall">Open</button>
+    <button type="button" data-sfv="wall" title="Screen on the stair south face" aria-label="Screen on the stair south face">Wall</button>
+    <button type="button" data-sfv="clere" title="South screen + clerestory" aria-label="South screen + clerestory">High light</button>
+    <button type="button" data-sfv="vent" title="South screen + ventilator" aria-label="South screen + ventilator">Vent</button>
+    <button type="button" data-sfv="awn" title="South screen + awning" aria-label="South screen + awning">Awning</button>
+    <button type="button" data-sfv="half" title="3 ft dwarf wall + rail" aria-label="3 ft dwarf wall + rail">Half+rail</button>
+    <button type="button" data-sfv="jali" title="Jali screen on the south face" aria-label="Jali screen on the south face">Jali</button></span>
   </div>
   </div>
   <div class="compare-wrap" id="compareWrap">
     <div class="card" id="cardMain">
       <div class="pane-label" id="paneLabelA" style="display:none">Current</div>
-      <svg id="svg" viewBox="0 0 760 1372" class="mode-edge" xmlns="http://www.w3.org/2000/svg"></svg>
+      <svg id="svg" viewBox="0 0 760 1372" class="mode-edge" role="img" aria-label="Floor plan drawing" tabindex="0" xmlns="http://www.w3.org/2000/svg"></svg>
       <div id="selMarquee"></div>
       <div id="selFloat">
         <button type="button" id="sfDup">Duplicate</button>
@@ -911,7 +915,7 @@
 </div>
 
 
-<div class="modal" id="modal"><div class="box">
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box">
   <label for="mInput" style="display:block;font-size:14px;font-weight:600;">Room / label name</label>
   <input id="mInput" placeholder="e.g. Master Bedroom">
   <div class="row">
@@ -921,7 +925,7 @@
   </div>
 </div></div>
 
-<div class="modal" id="smodal"><div class="box">
+<div class="modal" id="smodal" role="dialog" aria-modal="true"><div class="box">
   <div style="font-size:14px;font-weight:600;">Room dimensions (L × B)</div>
   <div style="font-size:12px;color:#607d8b;margin:4px 0;">Feet-inches like <b>11'2"</b> × <b>8'6"</b>, or decimal feet. Red “?” = confirm later.</div>
   <div style="display:flex;gap:8px;align-items:center;">
@@ -938,13 +942,13 @@
   </div>
 </div></div>
 
-<div class="modal" id="nmodal"><div class="box">
+<div class="modal" id="nmodal" role="dialog" aria-modal="true"><div class="box">
   <label for="ninput" style="display:block;font-size:14px;font-weight:600;">Note / comment</label>
   <textarea id="ninput" style="width:100%;height:70px;margin:8px 0;border:1px solid #cfd8dc;border-radius:9px;padding:8px;font-size:14px;" placeholder="e.g. client wants a window here"></textarea>
   <div class="row"><button id="nDel">Delete</button><button id="nCancel">Cancel</button><button id="nSave" class="on">Save</button></div>
 </div></div>
 
-<div class="modal" id="mkmodal"><div class="box">
+<div class="modal" id="mkmodal" role="dialog" aria-modal="true"><div class="box">
   <label for="mkinput" style="display:block;font-size:14px;font-weight:600;">Markup text</label>
   <input id="mkinput" placeholder="e.g. Move door here">
   <div class="row"><button id="mkCancel">Cancel</button><button id="mkSave" class="on">Place</button></div>
@@ -977,7 +981,7 @@
   <div class="row" style="margin-top:12px;"><button id="pjReset">Defaults</button><button id="pjCancel">Cancel</button><button id="pjSave" class="on">Apply</button></div>
 </div></div>
 
-<div class="modal" id="renmodal"><div class="box">
+<div class="modal" id="renmodal" role="dialog" aria-modal="true"><div class="box">
   <div style="font-size:14px;font-weight:600;">Global rename</div>
   <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Replace room labels (and optional furniture notes). Preview before apply.</div>
   <label for="renFrom" style="font-size:12px;display:block;margin-bottom:4px">Find</label>
@@ -1010,7 +1014,7 @@
   <div class="list" id="cmdlist"></div>
 </div></div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="ftip"></div>
 
 <!-- Phase 1 BIM model (parallel layer; not used by renderers/exporters yet) -->
@@ -6410,7 +6414,17 @@ function tipAt(evt){
   if(nt){ placeTip(tip, evt, '📌 '+nt); return; }
   tip.style.display='none';
 }
-(function(){ var s=document.getElementById('svg'); s.addEventListener('mousemove',tipAt); s.addEventListener('mouseleave',function(){ var t=document.getElementById('ftip'); if(t)t.style.display='none'; }); })();
+(function(){ var s=document.getElementById('svg'); function hide(){ var t=document.getElementById('ftip'); if(t)t.style.display='none'; }
+  // pointer events (#15): hover tips for mouse + pen; touch has no hover
+  s.addEventListener('pointermove',function(e){ if(e.pointerType==='touch')return; tipAt(e); }); s.addEventListener('pointerleave',hide); s.addEventListener('pointerdown',function(e){ if(e.pointerType==='touch') hide(); }); })();
+// 2D pinch-zoom on touch (#15) — 3D already has its own
+(function pinch2D(){
+  var pr=document.querySelector('.panel-right'); if(!pr)return; var P=new Map(), d0=0, z0=1;
+  function dist(){ var a=[...P.values()]; return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1; }
+  pr.addEventListener('pointerdown',function(e){ if(e.pointerType!=='touch'||isoView)return; P.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(P.size===2){ d0=dist(); z0=zoom; } },true);
+  pr.addEventListener('pointermove',function(e){ if(!P.has(e.pointerId))return; P.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(P.size===2&&!isoView){ zoom=Math.max(0.35,Math.min(4,z0*dist()/d0)); applyZoom(); } },true);
+  function up(e){ P.delete(e.pointerId); } pr.addEventListener('pointerup',up,true); pr.addEventListener('pointercancel',up,true);
+})();
 // ---- static share links (S3-friendly, no backend) ----
 var SHARE_MAX=14000; // keep under common browser URL limits
 function b64utf8Encode(str){
@@ -6439,6 +6453,20 @@ function setViewOnly(on, reason){
   if(t)t.textContent=reason||(viewOnly?'Read-only shared plan — zoom / layers / analyze OK':'');
   var sb=document.getElementById('sbmode'); if(sb&&viewOnly)sb.textContent='View only';
 }
+// ---- compressed share links (#13): #z=<deflate-raw base64url>; #p= still accepted ----
+var SHARE_SOFT=2000; // chat apps / email clients often cut links beyond ~2k
+function bytesToB64u(bytes){ var bin='', i, CH=0x8000; for(i=0;i<bytes.length;i+=CH) bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+CH)); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function b64uToBytes(b64){ b64=b64.replace(/-/g,'+').replace(/_/g,'/'); while(b64.length%4) b64+='='; var bin=atob(b64), out=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out; }
+function canDeflate(){ return typeof CompressionStream==='function' && typeof DecompressionStream==='function'; }
+async function deflateText(str){ var cs=new CompressionStream('deflate-raw'); var buf=await new Response(new Blob([new TextEncoder().encode(str)]).stream().pipeThrough(cs)).arrayBuffer(); return new Uint8Array(buf); }
+async function inflateText(bytes){ var ds=new DecompressionStream('deflate-raw'); return await new Response(new Blob([bytes]).stream().pipeThrough(ds)).text(); }
+async function buildShareUrlAsync(asView){
+  if(!canDeflate()) return buildShareUrl(asView);
+  var payload=bytesToB64u(await deflateText(snap()));
+  var url=new URL(location.href); url.search=''; if(asView) url.searchParams.set('mode','view');
+  url.hash='z='+payload;
+  return { url:url.toString(), len:url.toString().length, payloadLen:payload.length, compressed:true };
+}
 function buildShareUrl(asView){
   var payload=b64utf8Encode(snap());
   var url=new URL(location.href);
@@ -6455,16 +6483,23 @@ function copyText(txt){
 }
 function showShareResult(info, label){
   var hint=document.getElementById('shareHint');
+  if(info.len>SHARE_SOFT && info.len<=SHARE_MAX && hint){ hint.style.display='block'; hint.textContent=(label||'Share link')+' copied ('+info.len+' chars'+(info.compressed?', compressed':'')+'). Over ~2,000 chars some chat apps cut links — for WhatsApp/email prefer Download JSON + ?planUrl='; return; }
   if(info.len>SHARE_MAX){
     if(hint){ hint.style.display='block'; hint.innerHTML='Link is long ('+info.len+' chars) — some apps may truncate it. Prefer <b>Download JSON</b> + host it, then share <code>?planUrl=...</code> &amp; <code>mode=view</code>.'; }
     toast('Link very long — may break in chat apps');
   } else if(hint){ hint.style.display='block'; hint.textContent=(label||'Share link')+' copied ('+info.len+' chars). Host this HTML on S3, then send the link.'; }
 }
 function doCopyShare(asView){
-  var info=buildShareUrl(asView);
-  copyText(info.url).then(function(){ showShareResult(info, asView?'View-only link':'Editable share link'); toast(asView?'View-only link copied':'Share link copied'); })
-    .catch(function(){ if(hintFail(info.url)); });
-  function hintFail(u){ var hint=document.getElementById('shareHint'); if(hint){ hint.style.display='block'; hint.textContent=u; } toast('Copy failed — link shown below'); }
+  var p=buildShareUrlAsync(asView), label=asView?'View-only link':'Editable share link';
+  function fail(u){ var hint=document.getElementById('shareHint'); if(hint){ hint.style.display='block'; hint.textContent=u; } toast('Copy failed — link shown below'); }
+  // Safari keeps the user gesture only if the clipboard write starts synchronously
+  if(navigator.clipboard&&navigator.clipboard.write&&typeof ClipboardItem==='function'){
+    var item=new ClipboardItem({'text/plain':p.then(function(i){ return new Blob([i.url],{type:'text/plain'}); })});
+    navigator.clipboard.write([item]).then(function(){ return p; }).then(function(info){ showShareResult(info,label); toast(label+' copied'); })
+      .catch(function(){ p.then(function(info){ copyText(info.url).then(function(){ showShareResult(info,label); toast(label+' copied'); }).catch(function(){ fail(info.url); }); }); });
+    return;
+  }
+  p.then(function(info){ copyText(info.url).then(function(){ showShareResult(info,label); toast(label+' copied'); }).catch(function(){ fail(info.url); }); });
 }
 function downloadPlanJson(){
   var blob=new Blob([snap()],{type:'application/json'}); var a=document.createElement('a');
@@ -6509,6 +6544,13 @@ function bootFromShare(){
   if(planUrl){
     var urlView = mode!=='edit'; // default view-only for remote JSON
     loadPlanFromUrl(planUrl, urlView);
+    return true;
+  }
+  var zpacked=qp.get('z')||hp.z||'';
+  if(zpacked){
+    var zView = mode==='view'||mode==='readonly'||mode==='ro';
+    inflateText(b64uToBytes(zpacked)).then(function(json){ applySharedPlan(json,{viewOnly:zView}); })
+      .catch(function(e){ toast('Share link data corrupt'); console.warn(e); });
     return true;
   }
   if(packed){
@@ -7356,6 +7398,14 @@ document.addEventListener('keydown',function(e){
   if(document.getElementById('renmodal').classList.contains('show')){ document.getElementById('renmodal').classList.remove('show'); }
 },true);
 
+// ---- a11y (#14): name icon-only buttons, incl. ones built at runtime ----
+(function a11yNames(){
+  function nameIt(b){ if(b.hasAttribute('aria-label'))return; var t=(b.textContent||'').trim(); var tip=b.querySelector('.tip'); 
+    if(tip) b.setAttribute('aria-label',tip.textContent.split(' · ')[0].trim()); else if(!t||t.length<=2){ var ti=b.getAttribute('title'); if(ti) b.setAttribute('aria-label',ti); } }
+  function scan(root){ (root.querySelectorAll?root.querySelectorAll('button'):[]).forEach(nameIt); }
+  scan(document);
+  try{ new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1){ if(n.tagName==='BUTTON') nameIt(n); scan(n); } }); }); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
 // boot
 loadPreset();
 var shared=bootFromShare();
