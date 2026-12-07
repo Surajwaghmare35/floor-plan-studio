@@ -174,6 +174,29 @@ test('stable ids match across two conversions', function () {
   assert.strictEqual(door.id, door2.id);
 });
 
+test('wall thickness dual-write: per-edge inches, geometry ft, volume', function () {
+  var bag = Legacy.legacyBagFromEditor({
+    walls: new Set(['h:0:0', 'v:1:1']), doors: new Map(), windows: new Map(), lofts: new Set(),
+    stairs: new Map(), furniture: new Map(), labels: new Map(), roomSizes: new Map(), notes: new Map(),
+    COLS: 3, ROWS: 3, ftPerCell: 3,
+    wallThickness: { 'h:0:0': 9, 'v:1:1': 4.5 }, wallExterior: { 'h:0:0': 1 }
+  });
+  var out = Legacy.convertLegacyToBim(bag);
+  var ext = Legacy.findByLegacy(out.model, 'wall', 'h:0:0');
+  var inn = Legacy.findByLegacy(out.model, 'wall', 'v:1:1');
+  assert.strictEqual(ext.properties.thicknessIn, 9);
+  assert.strictEqual(ext.properties.exterior, true);
+  assert.strictEqual(inn.properties.thicknessIn, 4.5);
+  assert.strictEqual(inn.properties.exterior, false);
+  assert.ok(Math.abs(inn.geometry.thickness - 0.375) < 1e-9);
+  assert.ok(Math.abs(ext.quantities.volume - ext.quantities.area * 0.75) < 1e-9);
+});
+
+test('wall thickness defaults to 9 in when not supplied', function () {
+  var out = Legacy.convertLegacyToBim({ w: ['h:0:0'], cols: 2, rows: 2, ftPerCell: 3 });
+  assert.strictEqual(Legacy.findByLegacy(out.model, 'wall', 'h:0:0').properties.thicknessIn, 9);
+});
+
 console.log('\n' + passed + ' tests passed');
 if (process.exitCode) console.error('\nSome tests failed');
 else console.log('All Phase 1 tests passed.');

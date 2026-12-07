@@ -254,6 +254,9 @@
     var roomSizes = {};
     mapEntries(legacy.rs || legacy.roomSizes).forEach(function (e) { roomSizes[e[0]] = e[1]; });
     var notes = mapEntries(legacy.nt || legacy.notes);
+    // wall thickness in inches per legacy edge key (Phase 2 dual-write); default 9" exterior-ish
+    var wt = (legacy.wt && typeof legacy.wt === 'object') ? legacy.wt : {};
+    var wtDefault = legacy.wtDefault != null ? +legacy.wtDefault : 9;
 
     var name = legacy.pn || legacy.projectName || opts.name || 'Untitled Project';
     var face = legacy.face || 'W';
@@ -307,6 +310,8 @@
       var geom = edgeKeyToSegment(key, ft, rows);
       geom.extrude = { height: compound ? compoundH : wallH, direction: [0, 0, 1] };
       var len = ft;
+      var tIn = wt[key] != null && isFinite(+wt[key]) ? +wt[key] : wtDefault;
+      geom.thickness = tIn / 12;
       var wall = model.add({
         id: stableId('wall', key),
         type: T.WALL,
@@ -316,10 +321,12 @@
         properties: {
           legacyEdgeKey: key,
           compound: compound,
-          heightFt: compound ? compoundH : wallH
+          heightFt: compound ? compoundH : wallH,
+          thicknessIn: tIn,
+          exterior: !!(legacy.wtExt && legacy.wtExt[key])
         },
         classification: { system: 'FPS', code: compound ? 'WALL.COMPOUND' : 'WALL', title: compound ? 'Compound Wall' : 'Wall' },
-        quantities: { length: len, height: compound ? compoundH : wallH, area: len * (compound ? compoundH : wallH) }
+        quantities: { length: len, height: compound ? compoundH : wallH, area: len * (compound ? compoundH : wallH), volume: len * (compound ? compoundH : wallH) * (tIn / 12) }
       });
       model.linkContains(storeyId, wall.id);
       wallByKey[key] = wall.id;
@@ -515,7 +522,9 @@
       cols: g.COLS,
       rows: g.ROWS,
       ftPerCell: g.ftPerCell,
-      site: g.SITE || null
+      site: g.SITE || null,
+      wt: g.wallThickness || null,
+      wtExt: g.wallExterior || null
     };
   }
 
