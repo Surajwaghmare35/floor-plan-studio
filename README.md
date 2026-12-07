@@ -1,6 +1,6 @@
 # Floor Plan Studio
 
-Open-source, single-file floor plan editor that runs entirely in the browser.
+Open-source floor plan editor that runs entirely in the browser (no build step; `npm run build` makes a single-file copy).
 
 Draw walls, doors, windows, furniture, and rooms. Analyze the plan, compare saved versions, and share a view-only or editable link — no server required for basic use.
 
@@ -11,6 +11,30 @@ Open [`index.html`](./index.html) locally, or host it on any static site (S3, Cl
 ## BIM layer (Phase 1)
 
 Additive parallel model in [`bim/`](./bim/) — stable UUIDs, IFC-oriented types, JSON serialize, legacy→BIM converter. **Does not** replace the grid editor or exporters yet. Run `node bim/test-bim.js`. Export via **Export BIM JSON** or ⌘/Ctrl+K → `bim`.
+
+## Drafting standards
+
+| Area | Behaviour |
+|---|---|
+| Units | Feet-inches, millimetres or metres (Project settings) for dimensions, areas, schedules and exports |
+| Walls | Drawn at real thickness: 9″ / 230 mm exterior, 4.5″ / 115 mm interior by default |
+| Stairs | Checked against **NBC 2016 Part 4** (riser ≤ 190 mm, tread ≥ 250 mm, width ≥ 900 mm) or **IRC** |
+| Print | ISO A4–A1 at 1:50 – 1:200, title block, graphic scale bar, notes, door/window schedule sheet |
+| CAD | DXF R12 with `$INSUNITS`, layer table and AIA layers (`A-WALL`, `A-DOOR`, `A-GLAZ`, `A-FLOR-STRS`, `A-ANNO-TEXT`, `A-ANNO-DIMS`, `A-SITE`); AutoLISP uses the same layers |
+| Measured lengths | Double-click a wall-run dimension to enter the site-measured length; Analyze flags drawn vs measured gaps |
+
+Geometry is still on a grid (default 3 ft cells); measured lengths are annotations, not geometry. Check stair results against the code your authority enforces (e.g. UDCPR in Maharashtra).
+
+## Project layout
+
+```
+index.html        markup + script order
+src/styles.css    styles
+src/*.js          editor (core → render → plan-io → editor → sheets → shell → cad-export → viewer-share → inspect-walk → tools-boot)
+bim/              BIM model + legacy converter (wall thickness dual-written on save; DXF reads it)
+tools/build.mjs   single-file build → dist/
+tests/            repo checks + Playwright end-to-end tests
+```
 
 ## Features
 
@@ -35,7 +59,8 @@ Additive parallel model in [`bim/`](./bim/) — stable UUIDs, IFC-oriented types
 - Named versions with ghost overlay + half-screen compare
 - Themes: System / Dark / Light / Mint
 - Share links (plan embedded in URL) or load from `?planUrl=`
-- Export PNG, DXF, print/PDF sheet, JSON backup
+- Export PNG, DXF, print/PDF sheet, JSON backup, door/window schedule CSV
+- Project settings: units, stair code, wall thickness, sheet/scale, site and grid footprint
 
 ## Quick start
 
@@ -50,6 +75,12 @@ python3 -m http.server 8080
 ```
 
 Or simply double-click `index.html`.
+
+```bash
+npm test                 # unit + repo checks
+npm run test:e2e         # browser tests (npx playwright install chromium once)
+npm run build            # dist/floor-plan-studio.html
+```
 
 ## Sharing
 

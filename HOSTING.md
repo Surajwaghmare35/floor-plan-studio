@@ -1,6 +1,8 @@
 # Hosting Floor Plan Studio (static)
 
-The app is a single `index.html`. Any static host works.
+The app is `index.html` + `src/` + `bim/` (no build step). Any static host works.
+
+Prefer one file? Run `npm run build` and host `dist/floor-plan-studio.html` (everything inlined).
 
 ## Option A — GitHub Pages (simplest for OSS)
 
@@ -11,7 +13,7 @@ The app is a single `index.html`. Any static host works.
 ## Option B — Amazon S3 + CloudFront (private bucket)
 
 1. Create an S3 bucket (Block Public Access **ON**).
-2. Upload `index.html` as the object key `index.html`.
+2. Upload `index.html`, `src/` and `bim/` keeping the folder layout (`aws s3 sync . s3://BUCKET --exclude '.git/*' --exclude 'node_modules/*' --exclude 'tests/*'`), or just the built single file as `index.html`.
 3. Create a CloudFront distribution with the bucket as origin.
 4. Enable **Origin Access Control (OAC)** so only CloudFront can read the bucket.
 5. Set **Default root object** to `index.html`.
@@ -20,11 +22,12 @@ The app is a single `index.html`. Any static host works.
 
 ### Updating after changes
 
-Re-upload `index.html`, then create a CloudFront invalidation for `/index.html` or `/*`.
+Re-upload the changed files, then create a CloudFront invalidation for `/index.html` or `/*`.
 
 ### Sharing plans (not just the app)
 
-- **View-only / editable links** from the UI embed the plan in the URL hash (no backend).
+- **View-only / editable links** from the UI embed the plan, compressed, in the URL hash (`#z=…`, no backend). Older `#p=…` links still open.
+- Links over ~2,000 characters can be cut by chat apps and email; the app warns you.
 - For large plans: **Download JSON**, upload it (S3 object or any HTTPS URL with CORS if needed), then share:
 
 ```

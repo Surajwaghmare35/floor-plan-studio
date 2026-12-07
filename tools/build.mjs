@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// Inline src/*.js, src/styles.css and bim/*.js into one self-contained HTML file.
+// Usage: node tools/build.mjs   ->  dist/floor-plan-studio.html
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+let html = readFileSync(join(root, 'index.html'), 'utf8');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+const safe = (js, file) => {
+  if (/<\/script/i.test(js)) throw new Error(`${file} contains a literal </script>; split it as '</scr'+'ipt>'`);
+  return js;
+};
+let n = 0;
+html = html.replace(/<link rel="stylesheet" href="(src\/[^"]+\.css)">/g, (_, p) => { n++; return `<style>\n${read(p)}</style>`; });
+html = html.replace(/<script src="((?:src|bim)\/[^"]+\.js)"><\/script>/g, (_, p) => { n++; return `<script>\n${safe(read(p), p)}</script>`; });
+mkdirSync(join(root, 'dist'), { recursive: true });
+const out = join(root, 'dist', 'floor-plan-studio.html');
+writeFileSync(out, html);
+console.log(`Inlined ${n} files -> dist/floor-plan-studio.html (${(html.length / 1024).toFixed(0)} KB)`);

@@ -11,3 +11,6 @@ dist/
 
 # local agent worktrees
 .claude/worktrees/
+test-results/
+playwright-report/
+.fps_snapshot.tgz

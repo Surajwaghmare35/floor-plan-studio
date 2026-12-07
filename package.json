@@ -1,0 +1,16 @@
+{
+  "name": "floor-plan-studio",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Browser floor plan editor. No build step needed to run; `npm run build` makes a single-file copy.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node bim/test-bim.js && node tests/unit.test.mjs",
+    "test:e2e": "playwright test",
+    "serve": "python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
