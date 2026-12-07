@@ -3480,7 +3480,7 @@ function render(){
   p.push('<rect x="'+GX+'" y="'+GY+'" width="'+(COLS*CS)+'" height="'+(ROWS*CS)+'" fill="'+(LY.night?'#20232a':'#eef5ea')+'"/>');
   // building footprint (construction) vs plot / setback yard
   p.push('<rect x="'+(GX+SITE.offC*CS)+'" y="'+(GY+SITE.offR*CS)+'" width="'+(SITE.bCols*CS)+'" height="'+(SITE.bRows*CS)+'" fill="'+(LY.night?'#20232a':'#fafcfc')+'" stroke="#78909c" stroke-width="1.2" stroke-dasharray="6 3"/>');
-  p.push('<text x="'+(GX+8)+'" y="'+(GY-8)+'" font-size="11" fill="#546e7a" font-family="Arial">Plot '+SITE.plotL+' x '+SITE.plotW+' ft · Building '+fmtFtIn(SITE.bldgW)+' x '+fmtFtIn(SITE.bldgL)+' · GF setback '+fmtFtIn(SITE.setback)+' N/E/W · roof slab over those three · front open</text>');
+  p.push('<text x="'+(GX+8)+'" y="'+(GY-8)+'" font-size="11" fill="#546e7a" font-family="Arial">Plot '+fmtLen(SITE.plotL)+' x '+fmtLen(SITE.plotW)+' · Building '+fmtFtIn(SITE.bldgW)+' x '+fmtFtIn(SITE.bldgL)+' · GF setback '+fmtFtIn(SITE.setback)+' N/E/W · roof slab over those three · front open</text>');
   if(LY.slab){
     for(var sr=0;sr<ROWS;sr++)for(var sc=0;sc<COLS;sc++){
       if(!inSlabFootprint(sc,sr)||inBuilding(sc,sr)) continue;
@@ -5819,7 +5819,7 @@ function updateArea(){ var el=document.getElementById('area'); if(!el)return; va
     +'<div class="prow"><span class="lbl">Wet (bath, WC, kitchen)</span><span class="mono">'+fmtAreaNum(zt.wet)+' '+areaUnit()+'</span></div>'
     +'<div class="prow"><span class="lbl">Service &amp; circulation</span><span class="mono">'+fmtAreaNum(zt.service)+' '+areaUnit()+' · ~'+pct(zt.service)+'%</span></div>'
     +'<div class="subhead">Plot</div>'
-    +'<div class="prow"><span class="lbl">Legal plot</span><span class="mono">'+SITE.plotL+'′ × '+SITE.plotW+'′ · '+(SITE.plotL*SITE.plotW).toLocaleString()+'</span></div>'
+    +'<div class="prow"><span class="lbl">Legal plot</span><span class="mono">'+fmtLen(SITE.plotL)+' × '+fmtLen(SITE.plotW)+' · '+fmtArea(SITE.plotL*SITE.plotW)+'</span></div>'
     +'<div class="prow"><span class="lbl">Ground coverage</span><span class="mono">'+cov+'%</span></div>'; }
 // ---- named versions + compare ----
 var VPREFIX='fps_named_';
