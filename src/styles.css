@@ -285,7 +285,7 @@
   :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   button:focus:not(:focus-visible){ outline:none; }
   @media (prefers-reduced-motion: reduce){ *{ transition:none !important; animation:none !important; } }
-  .modal .pjbox{ max-width:560px; width:92%; max-height:88vh; overflow:auto; }
+  .modal .box.pjbox{ max-width:560px; width:92%; max-height:88vh; overflow:auto; }
   .pjgrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:10px; font-size:12px; }
   .pjgrid label{ display:flex; flex-direction:column; gap:3px; }
   .pjgrid input,.pjgrid select{ padding:6px; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--input-text); }
