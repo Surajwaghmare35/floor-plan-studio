@@ -13,7 +13,7 @@ Prefer one file? Run `npm run build` and host `dist/floor-plan-studio.html` (eve
 ## Option B — Amazon S3 + CloudFront (private bucket)
 
 1. Create an S3 bucket (Block Public Access **ON**).
-2. Upload `index.html`, `src/` and `bim/` keeping the folder layout (`aws s3 sync . s3://BUCKET --exclude '.git/*' --exclude 'node_modules/*' --exclude 'tests/*'`), or just the built single file as `index.html`.
+2. Upload `index.html`, `src/`, `bim/` and `vendor/` keeping the folder layout (`aws s3 sync . s3://BUCKET --exclude '.git/*' --exclude 'node_modules/*' --exclude 'tests/*'`), or just the built single file as `index.html`.
 3. Create a CloudFront distribution with the bucket as origin.
 4. Enable **Origin Access Control (OAC)** so only CloudFront can read the bucket.
 5. Set **Default root object** to `index.html`.

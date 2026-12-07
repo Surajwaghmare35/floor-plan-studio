@@ -30,11 +30,23 @@ Geometry is still on a grid (default 3 ft cells); measured lengths are annotatio
 ```
 index.html        markup + script order
 src/styles.css    styles
-src/*.js          editor (core → render → plan-io → editor → sheets → shell → cad-export → viewer-share → inspect-walk → tools-boot)
+src/*.js          editor (core → render → plan-io → editor → sheets → shell → cad-export → viewer-share → inspect-walk → walk3d → tools-boot)
+vendor/           three.js bundle for the 3D walkthrough (rebuild: npm run vendor)
 bim/              BIM model + legacy converter (wall thickness dual-written on save; DXF reads it)
 tools/build.mjs   single-file build → dist/
 tests/            repo checks + Playwright end-to-end tests
 ```
+
+## 3D walkthrough
+
+**Walk 3D** in the view bar (or ⌘/Ctrl+K → `walk3d`) opens a WebGL model built from the plan: walls at real thickness with door and window openings, room-coloured floors, roof slab, lofts, stairs, compound wall, and sun shadows from the solar study settings.
+
+| Mode | Controls |
+|---|---|
+| Orbit | Drag to orbit · right-drag / two fingers to pan · wheel / pinch to zoom · **Roof** hides the slab to look inside |
+| Walk | Click to look (mouse lock, Esc releases) · W A S D / arrows · Shift to run · stairs climb to the terrace · phone: left stick moves, drag right side to look |
+
+Collision follows the walls and windows; doors and gates are open. The 3D engine ([three.js](https://threejs.org), MIT) is in `vendor/` and loads only when the view opens, so the app still works offline and from `file://`.
 
 ## Features
 

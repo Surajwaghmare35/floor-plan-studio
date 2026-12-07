@@ -304,6 +304,8 @@ var CMD_ITEMS=[
   {id:'anim-rail', title:'Animate porch sliding rail', run:function(){ animRails(); }},
   {id:'fly', title:'Flythrough (recorded walk)', run:function(){ if(flyRAF)stopFlythrough(); else playFlythrough(); }},
   {id:'dxf', title:'Export DXF', run:function(){exportDXF();}},
+  {id:'walk3d', title:'3D walkthrough: walk inside (WebGL)', run:function(){openWalk3D('walk');}},
+  {id:'orbit3d', title:'3D walkthrough: orbit the model (WebGL)', run:function(){openWalk3D('orbit');}},
   {id:'project', title:'Project settings (units, code, walls, site, sheet)', run:function(){openProj();}},
   {id:'units', title:'Toggle units ft-in / mm', run:function(){ pushHist(); PROJ.units=PROJ.units==='ftin'?'mm':'ftin'; saveLS(); render(); toast('Units: '+PROJ.units); }},
   {id:'notes', title:'Generate sheet notes', run:function(){generateSheetNotes();}},

@@ -7,7 +7,8 @@ Thanks for helping improve Floor Plan Studio.
 1. Markup is in `index.html`, styles in `src/styles.css`, code in `src/*.js` (classic scripts that share one global scope).
 2. Open `index.html` in a browser or serve with `npm run serve` (Node static server; `python3 -m http.server` drops connections under parallel test load).
 3. **Load order matters**: a top-level line in one file cannot use a function declared in a later file. Wrap it (`onclick=function(){ fn(); }`) or run it on `DOMContentLoaded`. `npm test` checks this.
-4. `npm run build` writes the single-file `dist/floor-plan-studio.html`.
+4. `npm run build` writes the single-file `dist/floor-plan-studio.html` (the 3D engine is embedded and loaded on demand).
+5. The 3D walkthrough lives in `src/walk3d.js`; `window.__w3d` exposes open/move/state hooks for tests.
 
 ## Tests
 
