@@ -5,7 +5,7 @@ Thanks for helping improve Floor Plan Studio.
 ## Development
 
 1. Markup is in `index.html`, styles in `src/styles.css`, code in `src/*.js` (classic scripts that share one global scope).
-2. Open `index.html` in a browser or serve with `npm run serve`.
+2. Open `index.html` in a browser or serve with `npm run serve` (Node static server; `python3 -m http.server` drops connections under parallel test load).
 3. **Load order matters**: a top-level line in one file cannot use a function declared in a later file. Wrap it (`onclick=function(){ fn(); }`) or run it on `DOMContentLoaded`. `npm test` checks this.
 4. `npm run build` writes the single-file `dist/floor-plan-studio.html`.
 
