@@ -25,6 +25,7 @@ npm run test:e2e    # browser tests: drawing, undo, units, stairs, DXF/LISP, sha
 - Do not add proprietary / company branding.
 - Prefer vanilla JS (no build step) unless there is a strong reason.
 - Test share links (`mode=view`, `#z=...`, legacy `#p=...`, `?planUrl=`) after storage or boot changes.
+- Loading a saved, shared or undone plan must reproduce it exactly. Sample-plan completion belongs in the `preset` branch of `applyNormalizedPlan`.
 - Lengths and areas go through `fmtLen` / `fmtArea` so the unit setting applies; stair limits come from `stairCode()`.
 
 ## Pull requests

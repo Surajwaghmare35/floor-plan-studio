@@ -378,8 +378,9 @@ function qparams(){ return new URLSearchParams(location.search); }
 function hashparams(){
   var h=(location.hash||'').replace(/^#/,''), o={};
   if(!h)return o;
+  function dec(s){ try{ return decodeURIComponent(s); }catch(e){ return s; } }
   if(h.indexOf('=')===-1 && h.indexOf('&')===-1){ o.p=h; return o; }
-  h.split('&').forEach(function(pair){ var i=pair.indexOf('='); if(i<0)o[decodeURIComponent(pair)]='1'; else o[decodeURIComponent(pair.slice(0,i))]=decodeURIComponent(pair.slice(i+1)); });
+  h.split('&').forEach(function(pair){ var i=pair.indexOf('='); if(i<0)o[dec(pair)]='1'; else o[dec(pair.slice(0,i))]=dec(pair.slice(i+1)); });
   return o;
 }
 function setViewOnly(on, reason){
@@ -441,24 +442,41 @@ function downloadPlanJson(){
   var blob=new Blob([snap()],{type:'application/json'}); var a=document.createElement('a');
   a.href=URL.createObjectURL(blob); a.download=(projectName||'floor_plan').replace(/\s+/g,'_')+'.json'; a.click(); toast('JSON downloaded');
 }
+// The visitor's own saved plan is copied here before a shared plan can replace it.
+function keepOwnPlan(){ try{ var s=localStorage.getItem(LSKEY); if(s){ localStorage.setItem(LSKEY+'_preshare', s); return true; } }catch(e){} return false; }
+function restorePreShare(){
+  var s=null; try{ s=localStorage.getItem(LSKEY+'_preshare'); }catch(e){}
+  if(!s){ toast('No earlier plan saved in this browser'); return; }
+  if(viewOnly){ toast('Open an editable copy first'); return; }
+  if(loadPlanFromText(s)){ render(); saveLS(); toast('Restored your plan from before the shared link'); }
+}
+// drop share parameters so a reload keeps the visitor's edits instead of re-applying the link
+function stripShareUrl(){
+  try{ var u=new URL(location.href); ['mode','planUrl','plan','p','z'].forEach(function(k){ u.searchParams.delete(k); }); u.hash=''; window.history.replaceState(null,'', u.pathname+u.search); }catch(e){}
+}
 function applySharedPlan(jsonStr, opts){
   opts=opts||{};
+  function bad(msg){ fromShare=false; toast(msg||'Invalid plan data'); return false; }
   var parsed=extractPlanJson(jsonStr);
-  if(!parsed.ok){ toast(parsed.err==='BIM JSON, not a plan'?'That is BIM JSON, not a plan file':'Invalid plan data'); return false; }
-  var n=normalizePlanObject(parsed.obj);
-  if(!n){ toast('Invalid plan data'); return false; }
-  try{ applyNormalizedPlan(n); }catch(e){ toast('Invalid plan data'); return false; }
+  if(!parsed.ok) return bad(parsed.err==='BIM JSON, not a plan'?'That is BIM JSON, not a plan file':'');
+  var n, before=snap(), kept=false;
+  try{
+    n=normalizePlanObject(parsed.obj);
+    if(!n) return bad();
+    if(!opts.viewOnly){ kept=keepOwnPlan(); pushHist(); }
+    applyNormalizedPlan(n);
+  }catch(e){ console.warn(e); try{ restore(before); }catch(e2){} return bad(); }
   if(opts.viewOnly){ fromShare=true; setViewOnly(true, 'Read-only shared plan — zoom / layers / analyze / export OK'); }
-  else { fromShare=false; setViewOnly(false); }
+  else { fromShare=false; setViewOnly(false); stripShareUrl(); saveLS(); }
   syncFace(); setMode(viewOnly?'inspect':'door'); render(); applyZoom();
-  toast(opts.viewOnly?'Opened shared plan (view only)':'Opened shared plan');
+  toast(opts.viewOnly?'Opened shared plan (view only)':kept?'Opened shared plan — Undo brings back your own plan':'Opened shared plan');
   return true;
 }
 function openEditableCopy(){
+  keepOwnPlan();
   fromShare=false; setViewOnly(false);
-  // strip share params from URL without reload
-  try{ var u=new URL(location.href); u.searchParams.delete('mode'); u.searchParams.delete('planUrl'); window.history.replaceState(null,'', u.pathname+u.search); }catch(e){}
-  saveLS(); render(); toast('Editable copy — saves in this browser now');
+  stripShareUrl();
+  saveLS(); setMode('door'); render(); toast('Editable copy — saves in this browser now');
 }
 async function loadPlanFromUrl(url, view){
   if(!url){ toast('Enter a plan JSON URL'); return; }
@@ -470,7 +488,7 @@ async function loadPlanFromUrl(url, view){
     if(j.charAt(0)!=='{'){ try{ j=JSON.stringify(JSON.parse(j)); }catch(e){} }
     // allow raw snap or {wrapped}
     applySharedPlan(j, {viewOnly:view});
-  }catch(e){ toast('Could not load URL (CORS or network)'); console.warn(e); }
+  }catch(e){ fromShare=false; toast('Could not load URL (CORS or network)'); console.warn(e); }
 }
 function bootFromShare(){
   var qp=qparams(), hp=hashparams();
@@ -478,6 +496,7 @@ function bootFromShare(){
   var planUrl=qp.get('planUrl')||qp.get('plan')||hp.planUrl||'';
   var packed=qp.get('p')||hp.p||'';
   if(planUrl){
+    fromShare=true; // no saving until the remote plan has arrived (or failed)
     var urlView = mode!=='edit'; // default view-only for remote JSON
     loadPlanFromUrl(planUrl, urlView);
     return true;
@@ -485,8 +504,9 @@ function bootFromShare(){
   var zpacked=qp.get('z')||hp.z||'';
   if(zpacked){
     var zView = mode==='view'||mode==='readonly'||mode==='ro';
-    inflateText(b64uToBytes(zpacked)).then(function(json){ applySharedPlan(json,{viewOnly:zView}); })
-      .catch(function(e){ toast('Share link data corrupt'); console.warn(e); });
+    fromShare=true;
+    Promise.resolve().then(function(){ return inflateText(b64uToBytes(zpacked)); }).then(function(json){ applySharedPlan(json,{viewOnly:zView}); })
+      .catch(function(e){ fromShare=false; toast('Share link data corrupt'); console.warn(e); });
     return true;
   }
   if(packed){

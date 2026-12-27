@@ -90,7 +90,7 @@ function _viewCube(){ // small orientation cube, top-right of the 3D canvas
   faces.sort(function(a,b){return a.d-b.d;}); faces.forEach(function(f){ out.push(polyStr(f.q,f.c,'#8a959b',1,0.9)); });
   out.push(polyStr(top,'#e3e8eb','#8a959b',1));
   // compass letters on top ring
-  function lbl(dir,ang){ var a=isoYaw; var rx=Math.sin(ang - a), ry=-Math.cos(ang - a); return '<text x="'+(cxp+rx*30)+'" y="'+(cyp+ry*30*Math.sin(isoPitch)+3)+'" font-size="9" fill="#37474f" text-anchor="middle" font-family="Arial" font-weight="700">'+dir+'</text>'; }
+  function lbl(dir,ang){ var a=isoYaw; ang+=({S:0,E:90,N:180,W:270}[mainFace]||0)*Math.PI/180; var rx=Math.sin(ang - a), ry=-Math.cos(ang - a); return '<text x="'+(cxp+rx*30)+'" y="'+(cyp+ry*30*Math.sin(isoPitch)+3)+'" font-size="9" fill="#37474f" text-anchor="middle" font-family="Arial" font-weight="700">'+dir+'</text>'; }
   out.push(lbl('N',0)); out.push(lbl('E',Math.PI/2)); out.push(lbl('S',Math.PI)); out.push(lbl('W',-Math.PI/2));
   return out.join(''); }
 function polyStr(pts,fill,st,sw,op){
@@ -146,27 +146,31 @@ function openingsForRoom(rm){
   return {doors:dSet, wins:wSet};
 }
 /** Exterior window for airflow: building shell or plot compound */
-function airflowDir(t,c,r){
-  var bL=SITE.offC, bR=SITE.offC+SITE.bCols, bT=SITE.offR, bB=SITE.offR+SITE.bRows;
-  if(t==='v'){
-    if(c===0||c===bL) return {ix:GX+c*CS+2, iy:GY+r*CS+CS/2, dx:1, dy:0};
-    if(c===COLS||c===bR) return {ix:GX+c*CS-2, iy:GY+r*CS+CS/2, dx:-1, dy:0};
-  } else {
-    if(r===0||r===bT) return {ix:GX+c*CS+CS/2, iy:GY+r*CS+2, dx:0, dy:1};
-    if(r===ROWS||r===bB) return {ix:GX+c*CS+CS/2, iy:GY+r*CS-2, dx:0, dy:-1};
-  }
-  return null;
+// Cells that are open to the sky: off-grid, outside the building footprint, a yard, or an
+// unlabelled region that reaches the edge of the grid (the outdoors around a user-drawn house).
+var _outdoorFor=null, _outdoor=null;
+function outdoorCells(){
+  var rooms=computeRooms();
+  if(_outdoorFor===rooms) return _outdoor;
+  var set={};
+  rooms.forEach(function(rm){
+    var edge=!rm.label && rm.cells.some(function(q){ return q[0]===0||q[1]===0||q[0]===COLS-1||q[1]===ROWS-1; });
+    if(edge||isYardRoom(rm)) rm.cells.forEach(function(q){ set[q[0]+':'+q[1]]=1; });
+  });
+  _outdoorFor=rooms; _outdoor=set; return set;
 }
 function edgeOutward(t,c,r){
-  var bL=SITE.offC, bR=SITE.offC+SITE.bCols, bT=SITE.offR, bB=SITE.offR+SITE.bRows;
-  if(t==='v'){
-    if(c===0||c===bL) return {nx:-1, ny:0};
-    if(c===COLS||c===bR) return {nx:1, ny:0};
-  } else {
-    if(r===0||r===bT) return {nx:0, ny:-1};
-    if(r===ROWS||r===bB) return {nx:0, ny:1};
-  }
-  return null;
+  var open=outdoorCells();
+  function isOpen(q){ return !cellInGrid(q[0],q[1]) || !inBuilding(q[0],q[1]) || !!open[q[0]+':'+q[1]]; }
+  var sides=edgeSideCells(t+':'+c+':'+r), a=isOpen(sides[0]), b=isOpen(sides[1]);
+  if(a===b) return null;
+  var s=a?-1:1;
+  return t==='v'?{nx:s,ny:0}:{nx:0,ny:s};
+}
+function airflowDir(t,c,r){
+  var o=edgeOutward(t,c,r); if(!o) return null;
+  var x=GX+c*CS+(t==='h'?CS/2:0), y=GY+r*CS+(t==='v'?CS/2:0);
+  return {ix:x-o.nx*2, iy:y-o.ny*2, dx:-o.nx, dy:-o.ny};
 }
 function edgeSides(t,c,r){
   var out=edgeOutward(t,c,r);
@@ -819,15 +823,25 @@ function stairPack(risers, goingFt, widthFt){
     blondelOk:B>=sc.bLo-0.2 && B<=sc.bHi, widthOk:(widthFt*12)>=sc.minW-0.4
   };
 }
+// Every flight is checked. Headline numbers come from the first failing flight, else the first one.
 function stairDesignReport(){
-  var fl=stairFlights(), run=(fl.runs&&fl.runs[0])?fl.runs[0]:[];
+  var fl=stairFlights(), runs=(fl.runs&&fl.runs.length)?fl.runs:[[]];
+  var reps=runs.map(function(run){ return stairRunReport(fl, run); });
+  var bad=reps.filter(function(r){ return !r.ok; })[0], rep=bad||reps[0], by={};
+  reps.forEach(function(r){ Object.keys(r.by).forEach(function(k){ by[k]=r.by[k]; }); });
+  rep.run=runs[0]; rep.all=[].concat.apply([],runs); rep.by=by; rep.ok=!bad;
+  return rep;
+}
+function stairRunReport(fl, run){
   var going=[], lands=[], i, o;
   for(i=0;i<run.length;i++){ o=run[i]; if(o.landing) lands.push(o); else going.push(o); }
   var goingFt=going.length*ftPerCell, widthFt=ftPerCell, landingFt=lands.length?ftPerCell:0;
   var riseFt=SLAB_FT, riseIn=riseFt*12, minR=Math.ceil(riseIn/stairCode().maxR), bMid=(stairCode().bLo+stairCode().bHi)/2;
   var shown=stairPack(18, goingFt, widthFt);
   if(!shown.riserOk) shown=stairPack(minR, goingFt, widthFt);
-  var hasExt=!!(stairs&&(stairs.has('10:16')||stairs.has('11:16')||stairs.has('12:16')));
+  // the "extend the porch" advice is specific to the bundled porch stair
+  var porchStair=(stairPlace==='se'||stairPlace==='str') && ftPerCell===3 && run.some(function(q){ return q.c===12&&q.r===15; });
+  var hasExt=!porchStair||!!(stairs.has('10:16')||stairs.has('11:16')||stairs.has('12:16'));
   var targetGo=hasExt?goingFt:goingFt+ftPerCell, target=stairPack(18, targetGo, widthFt);
   var t17=stairPack(17, targetGo, widthFt);
   if(Math.abs(t17.blondel-bMid)<Math.abs(target.blondel-bMid) && t17.riserOk && t17.treadOk) target=t17;
@@ -1207,11 +1221,11 @@ function renderIso(){
   if(LY.bathloft) bathLoftSplits(ROOMS).forEach(function(s){
     if(isoSet && !s.bath.cells.some(function(cl){return isoSet[cl[0]+':'+cl[1]];}) && !s.bed.cells.some(function(cl){return isoSet[cl[0]+':'+cl[1]];})) return;
     var z0=Hlo, z1=H-0.01, zMid=(z0+z1)*0.5;
-    var bedTip=s.bed.label+' loft '+BATH_LOFT_BED_LBL+' deep × 5′5″ × 3′ high · strip against bedroom wall, opening at 7′';
-    var wetTip=s.bath.label+' loft '+BATH_LOFT_WET_LBL+' deep × 5′5″ × 3′ high · strip toward washroom, use from above mini-slab';
+    var bedTip=s.bed.label+' loft '+bathLoftBedLbl()+' deep × 5′5″ × 3′ high · strip against bedroom wall, opening at 7′';
+    var wetTip=s.bath.label+' loft '+bathLoftWetLbl()+' deep × 5′5″ × 3′ high · strip toward washroom, use from above mini-slab';
     stand.push({d:_depth((s.bedBox.c0+s.bedBox.c1)/2,(s.bedBox.r0+s.bedBox.r1)/2,z0),kind:'bathloftfloor',box:s.bedBox});
     stand.push({d:_depth((s.wetBox.c0+s.wetBox.c1)/2,(s.wetBox.r0+s.wetBox.r1)/2,z0),kind:'bathlofthatch',box:s.wetBox,z0:z0,tip:wetTip,label:'OPEN'});
-    stand.push({d:_depth((s.bedBox.c0+s.bedBox.c1)/2,(s.bedBox.r0+s.bedBox.r1)/2,zMid),kind:'bathloft',side:'bed',box:s.bedBox,openDir:s.dir,z0:z0,z1:z1,tip:bedTip,label:'Bed '+BATH_LOFT_BED_LBL+' OPEN'});
+    stand.push({d:_depth((s.bedBox.c0+s.bedBox.c1)/2,(s.bedBox.r0+s.bedBox.r1)/2,zMid),kind:'bathloft',side:'bed',box:s.bedBox,openDir:s.dir,z0:z0,z1:z1,tip:bedTip,label:'Bed '+bathLoftBedLbl()+' OPEN'});
     if(s.alongX) stand.push({d:_depth(s.splitC,(s.r0+s.r1)/2,z0+isoZ(0.75)*ex),kind:'bathloftdiv',alongX:true,split:s.splitC,a0:s.r0,a1:s.r1,z0:z0,z1:z0+isoZ(1.5)*ex});
     else stand.push({d:_depth((s.c0+s.c1)/2,s.splitR,z0+isoZ(0.75)*ex),kind:'bathloftdiv',alongX:false,split:s.splitR,a0:s.c0,a1:s.c1,z0:z0,z1:z0+isoZ(1.5)*ex});
   });
@@ -1634,7 +1648,7 @@ function renderIso(){
         p.push('<polygon points="'+g0[0].toFixed(1)+','+g0[1].toFixed(1)+' '+g1[0].toFixed(1)+','+g1[1].toFixed(1)+' '+g2[0].toFixed(1)+','+g2[1].toFixed(1)+' '+g3[0].toFixed(1)+','+g3[1].toFixed(1)+'" fill="#ffe0b2" fill-opacity="0.28" stroke="#ef6c00" stroke-width="1.4" stroke-dasharray="5 3"/>');
       });
       var gm=iso(11.5,16.5,0.12);
-      p.push('<text x="'+gm[0].toFixed(1)+'" y="'+gm[1].toFixed(1)+'" font-size="8" fill="#e65100" text-anchor="middle" font-family="Arial" font-weight="700">+3 ft porch · Blondel</text>');
+      p.push('<text x="'+gm[0].toFixed(1)+'" y="'+gm[1].toFixed(1)+'" font-size="8" fill="#e65100" text-anchor="middle" font-family="Arial" font-weight="700">+'+fmtLen(3)+' porch · Blondel</text>');
     }
     var sc=stairRep.run.length?stairRep.run[0]:null, mid=stairRep.run[Math.floor(stairRep.run.length/2)]||sc;
     if(mid){
@@ -1645,10 +1659,10 @@ function renderIso(){
       };
       chip(mid.c+0.5, mid.r+0.5, H*0.22, 'R '+fmtIn(sh.riserIn)+' '+(sh.riserOk?'≤':'&gt;')+fmtIn(stairCode().maxR), sh.riserOk?'#2e7d32':'#c62828');
       chip(mid.c+0.5, mid.r+0.5, H*0.42, 'T '+fmtIn(sh.treadIn)+' '+(sh.treadOk?'≥':'&lt;')+fmtIn(stairCode().minT), sh.treadOk?'#2e7d32':'#c62828');
-      chip(mid.c+1.05, mid.r+0.5, H*0.12, stairRep.widthIn.toFixed(0)+'″ wide', stairRep.shown.widthOk?'#1565c0':'#c62828');
-      chip(mid.c+0.5, mid.r+0.5, H*0.68, '2R+T '+sh.blondel.toFixed(1)+'″', sh.blondelOk?'#2e7d32':'#ef6c00');
-      chip(mid.c+0.5, mid.r+0.5, H+0.22, stairRep.riseFt+' ft · '+sh.risers+'R / '+sh.treads+'T', pass?'#37474f':'#455a64');
-      if(stairRep.needPorchFt>0) chip(mid.c+0.5, mid.r+1.15, 0.18, 'Need +'+stairRep.needPorchFt+' ft going → 2R+T '+tg.blondel.toFixed(1)+'″', '#e65100');
+      chip(mid.c+1.05, mid.r+0.5, H*0.12, fmtIn(stairRep.widthIn)+' wide', stairRep.shown.widthOk?'#1565c0':'#c62828');
+      chip(mid.c+0.5, mid.r+0.5, H*0.68, '2R+T '+fmtIn(sh.blondel), sh.blondelOk?'#2e7d32':'#ef6c00');
+      chip(mid.c+0.5, mid.r+0.5, H+0.22, fmtLen(stairRep.riseFt)+' · '+sh.risers+'R / '+sh.treads+'T', pass?'#37474f':'#455a64');
+      if(stairRep.needPorchFt>0) chip(mid.c+0.5, mid.r+1.15, 0.18, 'Need +'+fmtLen(stairRep.needPorchFt)+' going → 2R+T '+fmtIn(tg.blondel), '#e65100');
     }
   }
   if(stairStoreys>1 && stairRep && stairRep.run.length){
@@ -1668,7 +1682,7 @@ function renderIso(){
     for(var fi=0;fi<=stairStoreys;fi++){
       var hz=iso(rx,ry,fi*H), ft=fi*SLAB_FT;
       p.push('<circle cx="'+hz[0].toFixed(1)+'" cy="'+hz[1].toFixed(1)+'" r="2.2" fill="#37474f"/>');
-      p.push('<text x="'+(hz[0]+8).toFixed(1)+'" y="'+(hz[1]+3).toFixed(1)+'" font-size="8" fill="#37474f" font-family="Arial" font-weight="700">'+ft+' ft</text>');
+      p.push('<text x="'+(hz[0]+8).toFixed(1)+'" y="'+(hz[1]+3).toFixed(1)+'" font-size="8" fill="#37474f" font-family="Arial" font-weight="700">'+fmtLen(ft)+'</text>');
     }
   }
   if(stairClimbT!=null && stairs.size){
@@ -1725,12 +1739,12 @@ function renderIso(){
   });
   var svg=document.getElementById('svg'); svg.setAttribute('viewBox','0 0 '+(_ISO.cw||920)+' '+(_ISO.ch||640)); svg.setAttribute('class','mode-edge'); svg.innerHTML=p.join('');
   var animNote=(animating||animState.windowsAnim||animState.railsAnim||animState.doorFrac<0.999||animState.railFrac>0.02||stairClimbT!=null)?' · animating':'';
-  document.getElementById('stat').textContent='3D · '+(LY.wire?'wire':(LY.xray?'x-ray':'solid'))+' · '+SLAB_FT+' ft · '+(stairStoreys===1?'GF':(stairStoreys===2?'G+1':'G+2'))+' · cmpd '+(LY.compound?SITE.compoundH+' ft':'off')+' · slab '+(LY.slab?'on':'off')+' · bath '+(LY.bathslab?'on':'off')+' · names '+(LY.names?'on':'off')+' · chajja '+(LY.chajja?'on':'off')+' · grill '+(LY.grill?'on':'off')+' · sash '+(LY.sash!==false?'on':'off')+' · rail '+(LY.rail?'on':'off')+(isoSet?' · isolated':'')+' · yaw '+Math.round(((isoYaw*180/Math.PI)%360+360)%360)+'°'+animNote; }
+  document.getElementById('stat').textContent='3D · '+(LY.wire?'wire':(LY.xray?'x-ray':'solid'))+' · '+fmtLen(SLAB_FT)+' · '+(stairStoreys===1?'GF':(stairStoreys===2?'G+1':'G+2'))+' · cmpd '+(LY.compound?fmtLen(SITE.compoundH):'off')+' · slab '+(LY.slab?'on':'off')+' · bath '+(LY.bathslab?'on':'off')+' · names '+(LY.names?'on':'off')+' · chajja '+(LY.chajja?'on':'off')+' · grill '+(LY.grill?'on':'off')+' · sash '+(LY.sash!==false?'on':'off')+' · rail '+(LY.rail?'on':'off')+(isoSet?' · isolated':'')+' · yaw '+Math.round(((isoYaw*180/Math.PI)%360+360)%360)+'°'+animNote; }
 
 const kH=(c,r)=>'h:'+c+':'+r, kV=(c,r)=>'v:'+c+':'+r, kC=(c,r)=>c+':'+r;
 
 var PRESET='{"schemaVersion":0,"w":["h:1:1","h:1:16","h:2:1","h:3:1","h:4:1","h:5:1","h:6:1","h:7:1","h:8:1","h:9:1","h:10:1","h:11:1","h:12:1","v:1:1","v:13:1","v:1:2","v:13:2","v:1:3","v:13:3","v:1:4","v:13:4","v:1:5","v:13:5","v:1:6","v:13:6","v:1:7","v:13:7","v:1:8","v:13:8","v:1:9","v:13:9","v:1:10","v:13:10","v:1:11","v:13:11","v:1:12","v:13:12","v:1:13","v:13:13","v:13:14","v:1:15","v:13:15","v:5:1","v:9:1","v:5:2","v:9:2","v:5:3","v:9:3","v:9:4","v:9:5","v:5:6","v:9:6","v:5:7","v:9:7","v:5:8","v:9:8","v:5:9","v:9:9","v:5:10","v:9:10","v:5:11","v:9:11","v:5:12","v:9:12","h:1:4","h:3:4","h:1:7","h:2:7","h:3:7","h:4:7","h:5:4","h:6:4","h:7:4","h:8:4","h:9:4","h:10:4","h:12:4","h:9:7","h:10:7","h:11:7","h:12:7","h:9:10","h:10:10","h:11:10","h:12:10","h:9:13","h:10:13","h:11:13","h:12:13","h:1:13","h:2:13","h:8:13","h:7:13","h:6:13","h:5:13","h:3:13","h:4:13","h:3:10","h:2:10","h:1:10","h:4:10","h:4:5","v:4:4","h:4:4","v:5:5","v:1:14","h:2:16","h:2:15","h:1:15","v:11:3","v:11:2","h:11:4","h:11:2","h:12:2","v:11:1","v:3:2","h:2:2","h:1:2","v:3:1","h:2:4","v:3:3","h:3:16","h:3:15","v:4:13","v:4:14","v:4:15","h:0:0","h:0:26","h:1:0","h:1:26","h:2:0","h:2:26","h:3:0","h:3:26","h:4:0","h:4:26","h:5:0","h:6:0","h:7:0","h:8:0","h:8:26","h:9:0","h:9:26","h:10:0","h:10:26","h:11:0","h:11:26","h:12:0","h:12:26","h:13:0","h:13:26","v:0:0","v:14:0","v:0:1","v:14:1","v:0:2","v:14:2","v:0:3","v:14:3","v:0:4","v:14:4","v:0:5","v:14:5","v:0:6","v:14:6","v:0:7","v:14:7","v:0:8","v:14:8","v:0:9","v:14:9","v:0:10","v:14:10","v:0:11","v:14:11","v:0:12","v:14:12","v:0:13","v:14:13","v:0:14","v:14:14","v:0:15","v:14:15","v:0:16","v:14:16","v:0:17","v:14:17","v:0:18","v:14:18","v:0:19","v:14:19","v:0:20","v:14:20","v:0:21","v:14:21","v:0:22","v:14:22","v:0:23","v:14:23","v:0:24","v:14:24","v:0:25","v:14:25","h:5:26","h:6:26","h:7:26","h:5:7","h:6:7","h:7:7","h:8:7"],"d":[["h:9:13",{"s":1,"id":1}],["h:9:10",{"s":1,"id":2}],["h:9:7",{"s":1,"id":3}],["h:9:4",{"s":1,"id":4}],["h:5:4",{"s":1,"id":7}],["h:5:13",{"s":1,"id":8}],["h:4:13",{"s":3,"id":9}],["h:4:10",{"s":3,"id":10}],["v:5:7",{"s":1,"id":11}],["h:4:7",{"s":3,"id":12}],["h:4:4",{"s":3,"id":13}],["v:5:5",{"s":1,"id":14}],["v:11:3",{"s":2,"id":15}],["v:11:1",{"s":2,"id":16}],["v:3:1",{"s":3,"id":17}],["v:3:3",{"s":3,"id":18}],["v:4:14",{"s":3,"id":19}],["v:4:15",{"s":3,"id":20}],["v:9:4",{"s":1,"id":21}],["h:5:26",{"s":1,"id":30}],["h:6:26",{"s":1,"id":31}],["h:7:26",{"s":1,"id":32}],["h:5:7",{"s":1,"id":6}]],"win":[["h:11:13",{"t":"S","clere":true}],["v:13:11",{"t":"S","clere":true}],["v:13:8",{"t":"S","clere":true}],["v:13:5",{"t":"S","clere":true}],["v:1:13","V"],["v:1:15","V"],["v:13:1","V"],["v:13:3","V"],["v:1:1","V"],["v:1:3","V"],["v:1:5",{"t":"S","clere":true}],["v:1:8",{"t":"S","clere":true}],["v:1:11",{"t":"S","clere":true}],["h:4:1","S"],["h:9:1","S"],["h:7:13",{"t":"S","clere":true}],["h:6:1","S"]],"lo":["10:9","11:9","12:9","1:10","2:10","3:10","10:6","11:6","12:6","9:6","9:9","4:10","6:3","7:3","8:3","8:2","8:1","5:3","1:6","2:6","3:6","4:6","1:9","2:9","3:9","4:9","10:7","11:7","12:7","9:7","5:6","6:6","7:6","8:6","8:5","8:4"],"st":[["10:15",1],["11:15",1],["12:15",0],["12:14",0],["12:13",0]],"fn":[["1:4",{"t":"wardrobe","r":0}],["1:7",{"t":"wardrobe","r":0}],["12:1",{"t":"wc","r":1}],["5:1",{"t":"fridge","r":0}],["6:1",{"t":"stove","r":0}],["5:9",{"t":"tv","r":1}],["6:12",{"t":"sofa","r":0}],["6:14",{"t":"table","r":0}],["5:14",{"t":"chair","r":3}],["7:14",{"t":"chair","r":1}],["11:11",{"t":"table","r":0}],["10:12",{"t":"sofa","r":0}],["11:12",{"t":"sofa","r":0}],["12:12",{"t":"sofa","r":0}],["12:7",{"t":"sink","r":1}],["12:9",{"t":"counter","r":0}],["12:8",{"t":"stove","r":0}],["1:13",{"t":"shower","r":2}],["12:2",{"t":"shower","r":3}],["1:2",{"t":"shower","r":2}],["4:1",{"t":"basin","r":0}],["3:13",{"t":"basin","r":0}],["1:15",{"t":"wc","r":3}],["10:7",{"t":"fridge","r":0}],["12:4",{"t":"wardrobe","r":0}],["7:12",{"t":"sofa","r":0}],["8:10",{"t":"sofa","r":3}],["5:10",{"t":"tv","r":1}],["1:10",{"t":"bed","r":3}],["1:12",{"t":"wardrobe","r":0}],["8:12",{"t":"sofa","r":0}],["11:7",{"t":"wardrobe","r":1}],["1:1",{"t":"wc","r":3}],["9:1",{"t":"basin","r":0}],["3:4",{"t":"desk","r":1}],["2:4",{"t":"sofa","r":2}],["1:6",{"t":"bed","r":3}],["1:9",{"t":"bed","r":3}],["2:7",{"t":"sofa","r":2}],["11:4",{"t":"sofa","r":2}],["2:12",{"t":"sofa","r":0}],["8:3",{"t":"counter","r":0}],["8:1",{"t":"sink","r":0}],["12:6",{"t":"bed","r":1}],["10:4",{"t":"table","r":0}],["3:7",{"t":"table","r":0}],["3:12",{"t":"table","r":0}],["12:11",{"t":"sofa","r":3}],["12:10",{"t":"sofa","r":3}],["11:10",{"t":"tv","r":2}],["10:13",{"t":"shelf","r":0}],["8:14",{"t":"plant","r":0}],["2:1",{"t":"e_light","r":0}],["1:3",{"t":"e_light","r":0}],["2:3",{"t":"e_exhaust","r":0}],["2:2",{"t":"e_geyser","r":0}],["2:5",{"t":"e_light","r":0}],["3:8",{"t":"e_light","r":0}],["2:8",{"t":"e_fan","r":0}],["4:7",{"t":"e_ac","r":0}],["4:9",{"t":"e_sock6","r":0}],["1:8",{"t":"e_sock16","r":0}],["4:8",{"t":"e_switch","r":0}],["2:9",{"t":"e_data","r":0}],["3:11",{"t":"e_light","r":0}],["2:11",{"t":"e_fan","r":0}],["4:10",{"t":"e_ac","r":0}],["4:12",{"t":"e_sock6","r":0}],["1:11",{"t":"e_sock16","r":0}],["4:11",{"t":"e_switch","r":0}],["3:10",{"t":"e_data","r":0}],["2:14",{"t":"e_light","r":0}],["1:14",{"t":"e_exhaust","r":0}],["3:14",{"t":"e_geyser","r":0}],["2:13",{"t":"e_sock6","r":0}],["2:15",{"t":"e_light","r":0}],["3:15",{"t":"e_exhaust","r":0}],["3:2",{"t":"e_light","r":0}],["3:1",{"t":"e_switch","r":0}],["3:3",{"t":"e_board","r":0}],["7:5",{"t":"e_light","r":0}],["6:4",{"t":"e_fan","r":0}],["4:4",{"t":"e_sock6","r":0}],["8:6",{"t":"e_board","r":0}],["8:13",{"t":"e_light","r":0}],["4:13",{"t":"e_wlight","r":0}],["4:15",{"t":"e_sock6","r":0}],["7:2",{"t":"e_light","r":0}],["5:3",{"t":"e_exhaust","r":0}],["5:2",{"t":"e_sock16","r":0}],["8:2",{"t":"e_sock6","r":0}],["6:3",{"t":"e_board","r":0}],["6:2",{"t":"e_tube","r":0}],["7:10",{"t":"e_light","r":0}],["7:9",{"t":"e_fan","r":0}],["5:7",{"t":"e_sock6","r":0}],["5:12",{"t":"e_tv","r":0}],["8:7",{"t":"e_ac","r":0}],["6:9",{"t":"e_smoke","r":0}],["7:7",{"t":"e_board","r":0}],["9:2",{"t":"e_light","r":0}],["9:3",{"t":"e_switch","r":0}],["10:3",{"t":"e_board","r":0}],["11:5",{"t":"e_light","r":0}],["10:5",{"t":"e_fan","r":0}],["9:4",{"t":"e_ac","r":0}],["9:6",{"t":"e_sock6","r":0}],["9:5",{"t":"e_sock16","r":0}],["12:5",{"t":"e_switch","r":0}],["10:6",{"t":"e_data","r":0}],["11:8",{"t":"e_light","r":0}],["9:7",{"t":"e_exhaust","r":0}],["9:9",{"t":"e_sock16","r":0}],["9:8",{"t":"e_sock6","r":0}],["10:9",{"t":"e_board","r":0}],["10:8",{"t":"e_tube","r":0}],["10:11",{"t":"e_light","r":0}],["10:10",{"t":"e_fan","r":0}],["9:10",{"t":"e_sock6","r":0}],["9:12",{"t":"e_tv","r":0}],["9:11",{"t":"e_ac","r":0}],["11:1",{"t":"e_light","r":0}],["11:2",{"t":"e_light","r":0}],["12:3",{"t":"e_geyser","r":0}],["4:3",{"t":"e_db","r":0}],["6:25",{"t":"e_glight","r":0}],["5:25",{"t":"e_cctv","r":0}],["1:20",{"t":"e_glight","r":0}],["12:20",{"t":"e_glight","r":0}],["7:18",{"t":"e_glight","r":0}],["5:15",{"t":"column","r":0}],["9:15",{"t":"column","r":0}],["9:14",{"t":"e_bell","r":0}],["10:14",{"t":"e_cctv","r":0}],["6:8",{"t":"dining","r":0}],["8:4",{"t":"wardrobe","r":0}],["6:5",{"t":"bed","r":1}]],"rs":[["1:2",{"w":3.25,"h":5.416666666666667}],["1:4",{"w":11.166666666666666,"h":8.5}],["1:7",{"w":10.5,"h":8.5}],["1:10",{"w":10.5,"h":8.5}],["1:13",{"w":3.25,"h":5.416666666666667}],["4:4",{"w":11.166666666666666,"h":10.416666666666666}],["5:1",{"w":6.5,"h":10.416666666666666}],["5:7",{"w":21,"h":12.166666666666666}],["9:4",{"w":11.166666666666666,"h":12.166666666666666}],["9:7",{"w":9.166666666666666,"h":12.166666666666666}],["9:10",{"w":11.833333333333334,"h":12.166666666666666}],["11:2",{"w":3.25,"h":5.416666666666667}],["1:15",{"w":3.25,"h":5.416666666666667}],["11:1",{"w":3.25,"h":5.416666666666667}],["4:13",{"w":27,"h":9}]],"nt":[["6:15","Setback 2ft 3in on N/S/E; Building 34ft6 x 52ft; Plot 84x39; Facing West"]],"lab":[["2:2","3BHK Bath"],["2:5","3BHK Study"],["2:8","3BHK R2"],["2:11","3BHK R3"],["2:14","3BHK Bath S"],["6:2","3BHK Kit"],["6:5","3BHK Guest"],["6:10","3BHK Hall"],["11:2","1BHK Bath"],["11:5","1BHK Bed"],["11:8","1BHK Kit"],["11:11","1BHK Hall"],["6:14","Porch"],["4:2","3BHK Pass"],["2:1","3BHK WC"],["11:1","1BHK WC"],["3:15","Common WC"],["9:2","1BHK Pass"],["6:19","Front yard"],["6:25","Main Gate"],["0:13","Compound"],["10:13","Store"],["12:14","Stairs"],["6:8","Dining"]],"rl":[],"ld":["12:15"],"sk":[],"mk":[],"mI":1,"pn":"Sample Home Plan","man":null,"tr":[],"dI":40,"wI":1,"face":"W","sfv":"open","spl":"se"}';
-function loadPreset(){ restore(PRESET); seedPresetDims(); if(typeof seedElecLayout==='function') seedElecLayout(false); }
+function loadPreset(){ restore(PRESET, {preset:true}); seedPresetDims(); if(typeof seedElecLayout==='function') seedElecLayout(false); }
 
 function pts(t,c,r){ const x=GX+c*CS,y=GY+r*CS; return t==='h'?[[x,y],[x+CS,y]]:[[x,y],[x,y+CS]]; }
 function geom(t,c,r,s){
@@ -1783,7 +1797,8 @@ var FDRAW={
 
 var BATH_LOFT_PAIRS=[{bath:'3BHK Bath',bed:'3BHK Study'},{bath:'3BHK Bath S',bed:'3BHK R3'},{bath:'1BHK Bath',bed:'1BHK Bed'}];
 var BATH_LOFT_BED_FT=2, BATH_LOFT_WET_FT=1+3/12, BATH_LOFT_SPAN_FT=3+3/12, BATH_LOFT_WIDTH_FT=5+5/12;
-var BATH_LOFT_BED_LBL='2\'0"', BATH_LOFT_WET_LBL='1\'3"';
+function bathLoftBedLbl(){ return fmtLen(2); }
+function bathLoftWetLbl(){ return fmtLen(1.25); }
 function findRoomByLabel(rooms,name){ for(var i=0;i<rooms.length;i++){ if((rooms[i].label||'')===name) return rooms[i]; } return null; }
 function bathLoftSplits(rooms){
   rooms=rooms||computeRooms();
@@ -1854,29 +1869,29 @@ function appendBathLoftSplits(p, rooms){
   bathLoftSplits(rooms).forEach(function(s){
     if(iso && !s.bath.cells.some(function(cl){ return iso[cl[0]+':'+cl[1]]; }) && !s.bed.cells.some(function(cl){ return iso[cl[0]+':'+cl[1]]; })) return;
     var br=s.bedRect, wr=s.wetRect;
-    var bedTip=s.bed.label+' loft '+BATH_LOFT_BED_LBL+' deep × '+fmtFtIn(BATH_LOFT_WIDTH_FT)+' × 3′ high · strip against bedroom wall, opening at 7′';
-    var wetTip=s.bath.label+' loft '+BATH_LOFT_WET_LBL+' deep × '+fmtFtIn(BATH_LOFT_WIDTH_FT)+' × 3′ high · strip toward washroom, use from above mini-slab';
+    var bedTip=s.bed.label+' loft '+bathLoftBedLbl()+' deep × '+fmtFtIn(BATH_LOFT_WIDTH_FT)+' × 3′ high · strip against bedroom wall, opening at 7′';
+    var wetTip=s.bath.label+' loft '+bathLoftWetLbl()+' deep × '+fmtFtIn(BATH_LOFT_WIDTH_FT)+' × 3′ high · strip toward washroom, use from above mini-slab';
     p.push('<g class="etip" data-etip="'+escAttr(bedTip)+'"><rect x="'+br.x.toFixed(1)+'" y="'+br.y.toFixed(1)+'" width="'+br.w.toFixed(1)+'" height="'+br.h.toFixed(1)+'" fill="url(#loftpat)" fill-opacity="0.55" stroke="#6d4c41" stroke-width="1.1"/></g>');
     p.push('<g class="etip" data-etip="'+escAttr(wetTip)+'"><rect x="'+wr.x.toFixed(1)+'" y="'+wr.y.toFixed(1)+'" width="'+wr.w.toFixed(1)+'" height="'+wr.h.toFixed(1)+'" fill="url(#bathloftpat)" fill-opacity="0.5" stroke="#00695c" stroke-width="1.1"/></g>');
     if(s.alongX) p.push('<line x1="'+s.split.toFixed(1)+'" y1="'+s.y0.toFixed(1)+'" x2="'+s.split.toFixed(1)+'" y2="'+s.y1.toFixed(1)+'" stroke="#4e342e" stroke-width="2" stroke-dasharray="5 3"/>');
     else p.push('<line x1="'+s.x0.toFixed(1)+'" y1="'+s.split.toFixed(1)+'" x2="'+s.x1.toFixed(1)+'" y2="'+s.split.toFixed(1)+'" stroke="#4e342e" stroke-width="2" stroke-dasharray="5 3"/>');
     var bm=mid(br), wm=mid(wr);
-    p.push('<text x="'+bm[0].toFixed(1)+'" y="'+(bm[1]-3).toFixed(1)+'" font-size="8" fill="#5d4037" text-anchor="middle" font-family="Arial" font-weight="700">Bed '+BATH_LOFT_BED_LBL+'</text>');
+    p.push('<text x="'+bm[0].toFixed(1)+'" y="'+(bm[1]-3).toFixed(1)+'" font-size="8" fill="#5d4037" text-anchor="middle" font-family="Arial" font-weight="700">Bed '+bathLoftBedLbl()+'</text>');
     p.push('<text x="'+bm[0].toFixed(1)+'" y="'+(bm[1]+8).toFixed(1)+'" font-size="7" fill="#6d4c41" text-anchor="middle" font-family="Arial">from '+esc(s.bed.label)+'</text>');
-    p.push('<text x="'+wm[0].toFixed(1)+'" y="'+(wm[1]-3).toFixed(1)+'" font-size="8" fill="#004d40" text-anchor="middle" font-family="Arial" font-weight="700">Bath '+BATH_LOFT_WET_LBL+'</text>');
+    p.push('<text x="'+wm[0].toFixed(1)+'" y="'+(wm[1]-3).toFixed(1)+'" font-size="8" fill="#004d40" text-anchor="middle" font-family="Arial" font-weight="700">Bath '+bathLoftWetLbl()+'</text>');
     p.push('<text x="'+wm[0].toFixed(1)+'" y="'+(wm[1]+8).toFixed(1)+'" font-size="7" fill="#00695c" text-anchor="middle" font-family="Arial">from washroom</text>');
     if(s.alongX){
       var dimY=(s.dir==='W')?(s.y0+11):(s.y1-8);
       var left=wr.x<br.x?wr:br, right=wr.x<br.x?br:wr;
       p.push('<line x1="'+s.x0.toFixed(1)+'" y1="'+dimY.toFixed(1)+'" x2="'+s.x1.toFixed(1)+'" y2="'+dimY.toFixed(1)+'" stroke="#5d4037" stroke-width="0.9"/>');
-      p.push('<text x="'+(left.x+left.w/2).toFixed(1)+'" y="'+(dimY-3).toFixed(1)+'" font-size="8" fill="#4e342e" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">'+(left===br?BATH_LOFT_BED_LBL:BATH_LOFT_WET_LBL)+'</text>');
-      p.push('<text x="'+(right.x+right.w/2).toFixed(1)+'" y="'+(dimY-3).toFixed(1)+'" font-size="8" fill="#4e342e" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">'+(right===br?BATH_LOFT_BED_LBL:BATH_LOFT_WET_LBL)+'</text>');
+      p.push('<text x="'+(left.x+left.w/2).toFixed(1)+'" y="'+(dimY-3).toFixed(1)+'" font-size="8" fill="#4e342e" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">'+(left===br?bathLoftBedLbl():bathLoftWetLbl())+'</text>');
+      p.push('<text x="'+(right.x+right.w/2).toFixed(1)+'" y="'+(dimY-3).toFixed(1)+'" font-size="8" fill="#4e342e" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">'+(right===br?bathLoftBedLbl():bathLoftWetLbl())+'</text>');
     } else {
       var dimX=s.x0+11;
       var top=wr.y<br.y?wr:br, bot=wr.y<br.y?br:wr;
       p.push('<line x1="'+dimX.toFixed(1)+'" y1="'+s.y0.toFixed(1)+'" x2="'+dimX.toFixed(1)+'" y2="'+s.y1.toFixed(1)+'" stroke="#5d4037" stroke-width="0.9"/>');
-      p.push('<text x="'+(dimX+2).toFixed(1)+'" y="'+(top.y+top.h/2+3).toFixed(1)+'" font-size="8" fill="#4e342e" font-family="ui-monospace,Menlo,Consolas,monospace">'+(top===br?BATH_LOFT_BED_LBL:BATH_LOFT_WET_LBL)+'</text>');
-      p.push('<text x="'+(dimX+2).toFixed(1)+'" y="'+(bot.y+bot.h/2+3).toFixed(1)+'" font-size="8" fill="#4e342e" font-family="ui-monospace,Menlo,Consolas,monospace">'+(bot===br?BATH_LOFT_BED_LBL:BATH_LOFT_WET_LBL)+'</text>');
+      p.push('<text x="'+(dimX+2).toFixed(1)+'" y="'+(top.y+top.h/2+3).toFixed(1)+'" font-size="8" fill="#4e342e" font-family="ui-monospace,Menlo,Consolas,monospace">'+(top===br?bathLoftBedLbl():bathLoftWetLbl())+'</text>');
+      p.push('<text x="'+(dimX+2).toFixed(1)+'" y="'+(bot.y+bot.h/2+3).toFixed(1)+'" font-size="8" fill="#4e342e" font-family="ui-monospace,Menlo,Consolas,monospace">'+(bot===br?bathLoftBedLbl():bathLoftWetLbl())+'</text>');
     }
   });
 }
@@ -2008,7 +2023,7 @@ function render(){
     var _sr=stairDesignReport(), _sh=_sr.shown, _lab=null;
     stairs.forEach(function(d,k){ if(!_lab) _lab=k; });
     if(_lab){ var _sa=_lab.split(':'), _sx=GX+(+_sa[0])*CS+CS/2, _sy=GY+(+_sa[1])*CS-8;
-      p.push('<text x="'+_sx+'" y="'+_sy+'" font-size="8" fill="'+(_sr.ok?'#2e7d32':'#c62828')+'" text-anchor="middle" font-family="Arial" font-weight="700">'+_sh.risers+'R × '+_sh.riserIn.toFixed(2)+'″ · T '+_sh.treadIn.toFixed(1)+'″ · 2R+T '+_sh.blondel.toFixed(1)+'″</text>');
+      p.push('<text x="'+_sx+'" y="'+_sy+'" font-size="8" fill="'+(_sr.ok?'#2e7d32':'#c62828')+'" text-anchor="middle" font-family="Arial" font-weight="700">'+_sh.risers+'R × '+fmtIn(_sh.riserIn)+' · T '+fmtIn(_sh.treadIn)+' · 2R+T '+fmtIn(_sh.blondel)+'</text>');
     }
   }
   // furniture
@@ -2016,7 +2031,7 @@ function render(){
     var inner=fn(), cls=(typeof elecAnimClass==='function')?elecAnimClass(v.t):'';
     if(cls){ var halo=(cls==='elec-glow')?'<circle class="elec-halo" cx="28" cy="28" r="15" fill="#ffe082"/>':''; inner=halo+'<g class="'+cls+'">'+inner+'</g>'; }
     var tlab=(typeof itemTipText==='function')?itemTipText(v.t):(FNAME[v.t]||v.t);
-    p.push('<g class="etip" data-etip="'+escAttr(tlab)+'" transform="translate('+(GX+c*CS)+' '+(GY+r*CS)+') rotate('+(v.r*90)+' 28 28)">'+inner+'</g>');
+    p.push('<g class="etip" data-etip="'+escAttr(tlab)+'" transform="translate('+(GX+c*CS-4)+' '+(GY+r*CS-4)+') rotate('+(v.r*90)+' 28 28)">'+inner+'</g>');
   });
   // ghost overlay (saved version under/over current) — skip when split shows B separately
   if(compareGhost && !compareSplit && !isoView){ appendGhostOverlay(p, compareGhost); }
@@ -2198,7 +2213,7 @@ function render(){
     p.push('<path d="'+arcD(g.Hh,g.Tc,g.To,g.L)+'" fill="none" stroke="#90a4ae" stroke-width="1.6"/>');
     var _aC=Math.atan2(g.Tc[1]-g.Hh[1],g.Tc[0]-g.Hh[0]),_aO=Math.atan2(g.To[1]-g.Hh[1],g.To[0]-g.Hh[0]);
     while(_aO-_aC>Math.PI)_aO-=2*Math.PI; while(_aO-_aC<-Math.PI)_aO+=2*Math.PI;
-    var _fr = (animState.solo ? (k===animState.solo?animState.doorFrac:1) : animState.doorFrac);
+    var _fr = _doorFrac(k);
     var _a=_aC+(_aO-_aC)*_fr, _lx=g.Hh[0]+g.L*Math.cos(_a), _ly=g.Hh[1]+g.L*Math.sin(_a);
     p.push('<line x1="'+g.Hh[0]+'" y1="'+g.Hh[1]+'" x2="'+_lx.toFixed(1)+'" y2="'+_ly.toFixed(1)+'" stroke="#37474f" stroke-width="3"/>');
     p.push('<circle cx="'+g.Hh[0]+'" cy="'+g.Hh[1]+'" r="2.6" fill="#37474f"/>');
@@ -2302,7 +2317,7 @@ function render(){
     Object.keys(scount).forEach(function(ck){ if(scount[ck]>1)marks.push(ck); });
     marks.forEach(function(ck){ var a=ck.split(':'),c=+a[0],r=+a[1],x=GX+c*CS,y=GY+r*CS; p.push('<rect x="'+x+'" y="'+y+'" width="'+CS+'" height="'+CS+'" fill="#e53935" opacity="0.22"/><circle cx="'+(x+CS/2)+'" cy="'+(y+CS/2)+'" r="9" fill="#e53935"/><text x="'+(x+CS/2)+'" y="'+(y+CS/2+3.5)+'" font-size="11" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">!</text>'); }); }
   // legend box
-    if(LY.legend){ var lx=GX+8, ly=GY+8, lw=176, lh=(LY.bathloft?426:406)+(LY.colors?70:0); p.push('<rect x="'+lx+'" y="'+ly+'" width="'+lw+'" height="'+lh+'" rx="6" fill="#ffffff" opacity="0.95" stroke="#cfd8dc"/>');
+    if(LY.legend){ var lx=GX+8, ly=GY+8, lw=176, lh=(LY.bathloft?426:406)+(LY.colors?70:0); var boxAt=p.length; p.push('<rect x="'+lx+'" y="'+ly+'" width="'+lw+'" height="'+lh+'" rx="6" fill="#ffffff" opacity="0.95" stroke="#cfd8dc"/>');
     var yy=ly+18; function leg(sym,txt){ p.push(sym); p.push('<text x="'+(lx+30)+'" y="'+(yy+4)+'" font-size="10" fill="#455a64" font-family="Arial">'+txt+'</text>'); yy+=20; }
     p.push('<text x="'+(lx+8)+'" y="'+(ly+13)+'" font-size="10" fill="#263238" font-family="Arial" font-weight="bold">LEGEND</text>'); yy=ly+30;
     leg('<path d="M'+(lx+10)+' '+(yy+6)+' A 12 12 0 0 1 '+(lx+22)+' '+(yy-6)+'" fill="none" stroke="#37474f" stroke-width="2"/><line x1="'+(lx+10)+'" y1="'+(yy+6)+'" x2="'+(lx+10)+'" y2="'+(yy-6)+'" stroke="#37474f" stroke-width="2"/>','Door (swing)');
@@ -2315,7 +2330,7 @@ function render(){
     leg('<rect x="'+(lx+8)+'" y="'+(yy-5)+'" width="16" height="5" fill="#eaf3fb" stroke="#1565c0"/><rect x="'+(lx+8)+'" y="'+(yy+1)+'" width="16" height="3" fill="#4fc3f7" stroke="#7b1fa2"/>','Both S+C');
     leg('<rect x="'+(lx+12)+'" y="'+(yy-6)+'" width="8" height="12" fill="#cfd8dc" stroke="#37474f"/>','Eng. column');
     leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="#cfd8dc" stroke="#546e7a"/>','Floor / porch rail');
-    leg('<line x1="'+(lx+8)+'" y1="'+yy+'" x2="'+(lx+24)+'" y2="'+yy+'" stroke="#78909c" stroke-width="2" stroke-dasharray="3 2"/>','Roof parapet 3 ft');
+    leg('<line x1="'+(lx+8)+'" y1="'+yy+'" x2="'+(lx+24)+'" y2="'+yy+'" stroke="#78909c" stroke-width="2" stroke-dasharray="3 2"/>','Roof parapet '+fmtLen(3));
     leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="#e3f2fd" stroke="#0277bd" stroke-dasharray="3 2"/>','Open to sky');
     leg('<rect x="'+(lx+8)+'" y="'+(yy-4)+'" width="16" height="6" fill="#cfd8dc" stroke="#607d8b"/><line x1="'+(lx+12)+'" y1="'+(yy-4)+'" x2="'+(lx+12)+'" y2="'+(yy+2)+'" stroke="#78909c"/>','Compound sliding gate');
     leg('<rect x="'+(lx+8)+'" y="'+(yy-4)+'" width="16" height="6" fill="url(#chajjapat)" stroke="#6d4c41"/>','Chajja (S / V)');
@@ -2324,15 +2339,16 @@ function render(){
     if(LY.slab) leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="url(#slabover)" stroke="#78909c"/>','Roof over N/E/W setback');
     leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="#b3e5fc" fill-opacity=".25" stroke="#0288d1" stroke-dasharray="3 2"/>','Terrace FRP / platform plan');
     leg('<line x1="'+(lx+8)+'" y1="'+yy+'" x2="'+(lx+22)+'" y2="'+yy+'" stroke="#ef6c00" stroke-width="3" stroke-dasharray="3 2"/>','Wall below · not in tower');
-    if(beams&&beams.size) leg('<line x1="'+(lx+8)+'" y1="'+yy+'" x2="'+(lx+22)+'" y2="'+yy+'" stroke="#00897b" stroke-width="3" stroke-dasharray="4 2"/>','Beam 9″×12″ (hidden / 7″ drop)');
+    if(beams&&beams.size) leg('<line x1="'+(lx+8)+'" y1="'+yy+'" x2="'+(lx+22)+'" y2="'+yy+'" stroke="#00897b" stroke-width="3" stroke-dasharray="4 2"/>','Beam '+fmtIn(9)+'×'+fmtIn(12)+' (hidden / '+fmtIn(7)+' drop)');
     leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="url(#loftpat)" stroke="#90a4ae" stroke-dasharray="3 2"/>','Loft (over)');
-    if(LY.bathloft) leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="7" height="12" fill="url(#loftpat)" stroke="#6d4c41"/><rect x="'+(lx+15)+'" y="'+(yy-6)+'" width="7" height="12" fill="url(#bathloftpat)" stroke="#00695c"/>','Bath loft 2′ / 1′3″');
+    if(LY.bathloft) leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="7" height="12" fill="url(#loftpat)" stroke="#6d4c41"/><rect x="'+(lx+15)+'" y="'+(yy-6)+'" width="7" height="12" fill="url(#bathloftpat)" stroke="#00695c"/>','Bath loft '+fmtLen(2)+' / '+fmtLen(1.25));
     if(LY.colors){
       [['wet','Bath / WC'],['kitchen','Kitchen'],['sleep','Bedroom'],['living','Living / hall'],['stair','Stairs']].forEach(function(it){
         leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" rx="2" fill="'+(TYPECOL[it[0]]||'#eee')+'" stroke="#90a4ae"/>', it[1]);
       });
     }
-    leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="#e53935" opacity="0.4"/>','Clash / blocked'); }
+    leg('<rect x="'+(lx+8)+'" y="'+(yy-6)+'" width="14" height="12" fill="#e53935" opacity="0.4"/>','Clash / blocked');
+      p[boxAt]=p[boxAt].replace('height="'+lh+'"','height="'+(yy-ly)+'"'); }
   // note pins
   notes.forEach(function(txt,k){ var a=k.split(':'),c=+a[0],r=+a[1],x=GX+c*CS+CS-9,y=GY+r*CS+9; p.push('<circle class="notepin" data-note="'+k+'" cx="'+x+'" cy="'+y+'" r="8" fill="#fbc02d" stroke="#f57f17" stroke-width="1.3"/><text x="'+x+'" y="'+(y+3.5)+'" font-size="10" fill="#5d4037" text-anchor="middle" font-family="Arial" font-weight="bold">i</text>'); });
   // ---- electrical layer: drawn on top; Electrical mode / focus dims the architecture so points read clearly ----
@@ -2343,7 +2359,7 @@ function render(){
     furniture.forEach(function(v,k){ if(!ELEC_TYPES[v.t])return; var a=k.split(':'),c=+a[0],r=+a[1]; var fn=FDRAW[v.t]; if(!fn)return;
       var cls=(typeof elecAnimClass==='function')?elecAnimClass(v.t):''; var glow=(cls==='elec-glow');
       var tlab=(typeof itemTipText==='function')?itemTipText(v.t):((typeof FNAME!=='undefined'&&FNAME[v.t])?FNAME[v.t]:v.t);
-      var g='<g class="etip" data-etip="'+escAttr(tlab)+'" transform="translate('+(GX+c*CS)+' '+(GY+r*CS)+')">';
+      var g='<g class="etip" data-etip="'+escAttr(tlab)+'" transform="translate('+(GX+c*CS-4)+' '+(GY+r*CS-4)+')">';
       if(glow) g+='<circle class="elec-halo" cx="28" cy="28" r="'+(_eHalo+3)+'" fill="#ffe082"/>';
       g+='<circle cx="28" cy="28" r="'+_eHalo+'" fill="#ffffff" opacity="0.94"/>';
       var inner=fn(); if(cls) inner='<g class="'+cls+'">'+inner+'</g>';

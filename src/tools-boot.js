@@ -101,7 +101,7 @@ var objb=document.getElementById('objbtn'); if(objb)objb.onclick=exportOBJ;
 
 // ---- #3c Standalone shareable 3D viewer (self-contained HTML) ----
 function exportViewer(){
-  var DATA=snap(); var NAME=(projectName||'Floor Plan');
+  var DATA=snap().replace(/</g,'\\u003c'); var NAME=esc(projectName||'Floor Plan');
   var S1='<scr', S2='ipt>', SE='</scr'+'ipt>';
   var h='';
   h+='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
@@ -318,6 +318,7 @@ var CMD_ITEMS=[
   {id:'edgedims', title:'Toggle edge lengths', run:function(){ LY.edgedims=!LY.edgedims; var el=document.getElementById('ly_edgedims'); if(el)el.checked=!!LY.edgedims; render(); }},
   {id:'open-json', title:'Open plan JSON…', run:function(){ var b=document.getElementById('btnOpenJson'); if(b)b.click(); }},
   {id:'recover', title:'Restore last good plan', run:function(){ restoreLastGood(); }},
+  {id:'preshare', title:'Restore my plan from before a shared link', run:function(){ restorePreShare(); }},
   {id:'sched-csv', title:'Export schedules CSV', run:function(){ exportSchedCsv(); }},
   {id:'reset-3d', title:'Reset 3D camera', run:function(){ resetIsoCam(); if(isoView)render(); }},
   {id:'undo', title:'Undo', run:function(){document.getElementById('undo').click();}},
@@ -328,7 +329,8 @@ var CMD_ITEMS=[
 var cmdIdx=0;
 function openCmdPal(){ document.getElementById('cmdpal').classList.add('show'); document.getElementById('cmdq').value=''; renderCmdList(''); setTimeout(function(){document.getElementById('cmdq').focus();},30); }
 function closeCmdPal(){ document.getElementById('cmdpal').classList.remove('show'); }
-function filteredCmds(q){ q=(q||'').toLowerCase().trim(); if(!q)return CMD_ITEMS.slice(); return CMD_ITEMS.filter(function(c){return c.title.toLowerCase().indexOf(q)>=0||c.id.indexOf(q)>=0;}); }
+var VIEW_CMDS=/^(measure|inspect|animate|analyze|iso|fp|walk3d|orbit3d|fit|reset-3d|units|fly|stair-climb|stair-g1|stair-g2|solar|shadow|finish-.*|compound|wire|xray|slab|bathslab|stylefin|bathloft|names|codes|chajja|grill|sash|rail|edgedims|anim-rail|elec-only|elec-anim|elec-png|elec-rooms|elec-pdf|lsp|obj|viewer|bim|bim-refresh|dxf|png|sched-csv|share|sharev)$/;
+function filteredCmds(q){ q=(q||'').toLowerCase().trim(); var all=viewOnly?CMD_ITEMS.filter(function(c){return VIEW_CMDS.test(c.id);}):CMD_ITEMS; if(!q)return all.slice(); return all.filter(function(c){return c.title.toLowerCase().indexOf(q)>=0||c.id.indexOf(q)>=0;}); }
 function renderCmdList(q){
   var items=filteredCmds(q); cmdIdx=0;
   var el=document.getElementById('cmdlist');
@@ -366,25 +368,12 @@ document.addEventListener('keydown',function(e){
   scan(document);
   try{ new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1){ if(n.tagName==='BUTTON') nameIt(n); scan(n); } }); }); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
 })();
-// boot
+// boot: always load this browser's own plan first, then lay any shared plan on top of it
 loadPreset();
-var shared=bootFromShare();
-if(!shared){
-  var had=loadLS();
-  // If stored plan is still the old 12x15 building-only grid, prefer baked plot preset
-  if(had){
-    var maxC=0,maxR=0;
-    walls.forEach(function(k){ var a=k.split(':'); maxC=Math.max(maxC,+a[1]); maxR=Math.max(maxR,+a[2]); });
-    if(maxC<=12 && maxR<=15){
-      var oldRs=[...roomSizes.entries()];
-      loadPreset();
-      oldRs.forEach(function(pair){ var a=pair[0].split(':'); var nk=(+a[0]+SITE.offC)+':'+(+a[1]+SITE.offR); if(pair[1]&&pair[1].w>0) roomSizes.set(nk,pair[1]); });
-      saveLS(); toast('Loaded plot canvas (84x39) — kept your room sizes');
-    }
-  }
-}
-seedPresetDims();
-if(typeof seedElecLayout==='function'){ var _added=seedElecLayout(false); if(_added) saveLS(); }
+loadLS();
+bootFromShare();
+// pasting a share link into an open tab only changes the hash — open it without needing a reload
+window.addEventListener('hashchange', function(){ var hp=hashparams(); if(hp.z||hp.p||hp.planUrl) bootFromShare(); });
 if(isCompact()){ document.querySelector('.app').classList.add('collapsed','insp-closed'); }
 syncFace(); setMode(viewOnly?'inspect':'door'); if(viewOnly){ document.getElementById('pad').classList.remove('show'); }
 chromeReady=true;

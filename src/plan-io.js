@@ -1,7 +1,7 @@
 /* Floor Plan Studio — plan-io. Classic script: shares the global scope with the other src/*.js files (load order matters, see index.html). */
 // ---- history + plan schema (v0, inbound validate / migrate) ----
 var SCHEMA_VERSION=0, PLAN_MAX_BYTES=1500000;
-function snap(){ return JSON.stringify({schemaVersion:SCHEMA_VERSION,w:[...walls],d:[...doors.entries()],win:[...windows.entries()],lo:[...lofts],st:[...stairs.entries()],fn:[...furniture.entries()],rs:[...roomSizes.entries()],nt:[...notes.entries()],lab:[...labels.entries()],rl:railMarks?[...railMarks.entries()]:[],ld:landings?[...landings]:[],sk:skyOpen?[...skyOpen]:[],sf:slabFill?[...slabFill]:[],bw:tallWalls?[...tallWalls]:[],bm:beams?[...beams.entries()]:[],tw:typeof serializeTowers==='function'?serializeTowers():[],th:typeof serializeTerracePlan==='function'?serializeTerracePlan():null,sst:stairStoreys,mk:markups,mI:markupId,pn:projectName,man:man,tr:trail,dI:dId,wI:wId,face:mainFace,sfv:stairFrontView||'',spl:stairPlace||'',pj:PROJ,wl:[...wallLens.entries()]}); }
+function snap(){ return JSON.stringify({schemaVersion:SCHEMA_VERSION,w:[...walls],d:[...doors.entries()],win:[...windows.entries()],lo:[...lofts],st:[...stairs.entries()],fn:[...furniture.entries()],rs:[...roomSizes.entries()],nt:[...notes.entries()],lab:[...labels.entries()],rl:railMarks?[...railMarks.entries()]:[],ld:landings?[...landings]:[],sk:skyOpen?[...skyOpen]:[],sf:slabFill?[...slabFill]:[],bw:tallWalls?[...tallWalls]:[],bm:beams?[...beams.entries()]:[],tw:typeof serializeTowers==='function'?serializeTowers():[],th:typeof serializeTerracePlan==='function'?serializeTerracePlan():null,sst:stairStoreys,mk:markups,mI:markupId,pn:projectName,man:man,tr:trail,dI:dId,wI:wId,face:mainFace,sfv:stairFrontView||'',spl:stairPlace||'',ft:ftPerCell,pj:PROJ,wl:[...wallLens.entries()]}); }
 function pushHist(){ history.push(snap()); redoStack=[]; if(history.length>80)history.shift(); }
 function isPlanEdgeKey(k){ var m=typeof k==='string'&&k.match(/^(h|v):(\d+):(\d+)$/); return !!(m&&+m[2]<=80&&+m[3]<=80); }
 function isPlanCellKey(k){ var m=typeof k==='string'&&k.match(/^(\d+):(\d+)$/); return !!(m&&+m[1]<=80&&+m[2]<=80); }
@@ -10,7 +10,8 @@ function extractPlanJson(s){
   var t=typeof s==='string'?s:JSON.stringify(s);
   if(t.length>PLAN_MAX_BYTES) return {ok:false, err:'too large'};
   t=t.trim();
-  if(t.indexOf('DATA:')>=0) t=t.slice(t.indexOf('DATA:')+5).trim();
+  // "DATA:" prefix from older text exports — never search inside JSON (a label may contain it)
+  if(t.charAt(0)!=='{' && t.indexOf('DATA:')>=0) t=t.slice(t.indexOf('DATA:')+5).trim();
   var j=t.indexOf('{'); if(j>0) t=t.slice(j);
   if(t.charAt(0)!=='{') return {ok:false, err:'not JSON'};
   var o; try{ o=JSON.parse(t); }catch(e){ return {ok:false, err:'bad JSON'}; }
@@ -23,6 +24,16 @@ function migratePlanObject(o){
   var v=o.schemaVersion; if(v==null||typeof v!=='number'||v<0) v=0;
   o.schemaVersion=SCHEMA_VERSION;
   return o;
+}
+// Markup fields are concatenated into SVG, so only known types, hex colours and finite numbers get through.
+function safeColor(v){ v=String(v||''); return /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)?v:''; }
+function normalizeMarkup(m){
+  if(!m||typeof m!=='object'||!/^(arrow|cloud|text|highlight)$/.test(m.type)) return null;
+  var pts=(Array.isArray(m.pts)?m.pts:[]).slice(0,m.type==='highlight'?400:24)
+    .filter(function(p){ return Array.isArray(p)&&typeof p[0]==='number'&&typeof p[1]==='number'&&isFinite(p[0])&&isFinite(p[1]); })
+    .map(function(p){ return [p[0],p[1]]; });
+  if(pts.length<(m.type==='text'?1:2)) return null;
+  return {id:+m.id||0,type:m.type,pts:pts,text:sanitizePlanText(m.text,200),color:safeColor(m.color),view:m.view==='iso'?'iso':'plan'};
 }
 function normalizePlanObject(o){
   if(!o||typeof o!=='object') return null;
@@ -41,12 +52,11 @@ function normalizePlanObject(o){
   var sf=arr(o.sf).filter(isPlanCellKey);
   var bw=arr(o.bw).filter(isPlanEdgeKey);
   var bm=[]; arr(o.bm).forEach(function(e){ if(!Array.isArray(e)||!isPlanEdgeKey(e[0]))return; var k=e[1]; if(k==='drop'||k==='hide') bm.push([e[0],k]); else if(k) bm.push([e[0],'hide']); });
-  var fn=[]; arr(o.fn).forEach(function(e){ if(!Array.isArray(e)||!isPlanCellKey(e[0])||!e[1]||typeof e[1]!=='object')return; var t=String(e[1].t||'').replace(/[^A-Za-z0-9_]/g,'').slice(0,40); if(!t)return; var r=+e[1].r; fn.push([e[0],{t:t,r:isFinite(r)?((r%4)+4)%4:0}]); });
+  var fn=[]; arr(o.fn).forEach(function(e){ if(!Array.isArray(e)||!isPlanCellKey(e[0])||!e[1]||typeof e[1]!=='object')return; var t=String(e[1].t||'').replace(/[^A-Za-z0-9_]/g,'').slice(0,40); if(!t||t in Object.prototype)return; var r=+e[1].r; fn.push([e[0],{t:t,r:isFinite(r)?((r%4)+4)%4:0}]); });
   var rs=[]; arr(o.rs).forEach(function(e){ if(!Array.isArray(e)||!isPlanCellKey(e[0])||!e[1]||typeof e[1]!=='object')return; var ww=+e[1].w,hh=+e[1].h; if(!(ww>0&&hh>0))return; rs.push([e[0],{w:ww,h:hh}]); });
   var nt=[]; arr(o.nt).forEach(function(e){ if(!Array.isArray(e)||!isPlanCellKey(e[0]))return; nt.push([e[0],sanitizePlanText(e[1],500)]); });
   var lab=[]; arr(o.lab).forEach(function(e){ if(!Array.isArray(e)||!isPlanCellKey(e[0]))return; lab.push([e[0],sanitizePlanText(e[1],80)]); });
-  var mk=[]; arr(o.mk).forEach(function(m){ if(!m||typeof m!=='object')return; var typ=sanitizePlanText(m.type,20), cap=typ==='highlight'?400:24;
-    mk.push({id:+m.id||0,type:typ,pts:Array.isArray(m.pts)?m.pts.slice(0,cap):[],text:sanitizePlanText(m.text,200),color:sanitizePlanText(m.color,20),view:m.view==='iso'?'iso':'plan'}); });
+  var mk=[]; arr(o.mk).forEach(function(m){ var rec=normalizeMarkup(m); if(rec) mk.push(rec); });
   var man=null; if(o.man&&typeof o.man==='object'){ var mc=+o.man.c, mr=+o.man.r; if(isFinite(mc)&&isFinite(mr)) man={c:mc,r:mr}; }
   var tr=[]; arr(o.tr).forEach(function(p){ if(!Array.isArray(p)||p.length<2)return; var c=+p[0],r=+p[1]; if(isFinite(c)&&isFinite(r)) tr.push([c,r]); });
   var face=({N:1,E:1,S:1,W:1}[o.face])?o.face:'W';
@@ -64,13 +74,17 @@ function normalizePlanObject(o){
   });
   var th=null;
   if(o.th&&typeof o.th==='object'){
-    var tph=makeTerracePlan(o.th);
+    var tph=makeTerracePlan({authored:true,p:arr(o.th.p),c:arr(o.th.c),e:arr(o.th.e)});
     tph.authored=true;
     th={authored:true,p:[...tph.platform],c:[...tph.canopy],e:[...tph.edges.entries()]};
   }
-  return {schemaVersion:SCHEMA_VERSION,w:w,d:d,win:win,lo:lo,st:st,fn:fn,rs:rs,nt:nt,lab:lab,rl:rl,ld:ld,sk:sk,sf:sf,bw:bw,bm:bm,tw:tw,th:th,sst:sst,mk:mk,mI:isFinite(mI)?mI:1,pn:sanitizePlanText(o.pn||'My Home Plan',80),man:man,tr:tr,dI:isFinite(dI)?dI:1,wI:isFinite(wI)?wI:1,face:face,sfv:sfv,spl:spl,pj:normalizeProj(o.pj),wl:arr(o.wl).filter(function(e){ return Array.isArray(e)&&isRunKey(e[0])&&+e[1]>0&&+e[1]<2000; }).map(function(e){ return [e[0],+e[1]]; })};
+  return {schemaVersion:SCHEMA_VERSION,w:w,d:d,win:win,lo:lo,st:st,fn:fn,rs:rs,nt:nt,lab:lab,rl:rl,ld:ld,sk:sk,sf:sf,bw:bw,bm:bm,tw:tw,th:th,sst:sst,mk:mk,mI:isFinite(mI)?mI:1,pn:sanitizePlanText(o.pn||'My Home Plan',80),man:man,tr:tr,dI:isFinite(dI)?dI:1,wI:isFinite(wI)?wI:1,face:face,sfv:sfv,spl:spl,ft:(+o.ft>=1&&+o.ft<=20)?+o.ft:3,pj:normalizeProj(o.pj),wl:arr(o.wl).filter(function(e){ return Array.isArray(e)&&isRunKey(e[0])&&+e[1]>0&&+e[1]<2000; }).map(function(e){ return [e[0],+e[1]]; })};
 }
-function applyNormalizedPlan(n){
+// opts.preset: the bundled sample is stored compactly and is completed (healing, stair preset) on load.
+// Every other load (saved, shared, imported, undo/redo) must reproduce the plan exactly as stored.
+function applyNormalizedPlan(n, opts){
+  var preset=!!(opts&&opts.preset);
+  ftPerCell=n.ft||3; var scEl=document.getElementById('scaleft'); if(scEl) scEl.value=ftPerCell;
   applyProj(n.pj); wallLens=new Map(n.wl||[]);
   walls=new Set(n.w); doors=new Map(n.d); windows=new Map(n.win); lofts=new Set(n.lo); stairs=new Map(n.st);
   furniture=new Map(n.fn); roomSizes=new Map(n.rs); notes=new Map(n.nt); labels=new Map(n.lab);
@@ -81,32 +95,39 @@ function applyNormalizedPlan(n){
   markups=n.mk.slice(); markupId=n.mI||(markups.reduce(function(m,x){return Math.max(m,(x.id||0)+1);},1)); markupDraft=[];
   projectName=n.pn||'My Home Plan'; man=n.man; trail=n.tr; dId=n.dI; wId=n.wI; mainFace=n.face||'W'; stairStoreys=n.sst||1;
   var pnEl=document.getElementById('pname'); if(pnEl) pnEl.value=projectName;
-  migrateSampleLabels(); healModernLayout(); healStairLandings();
-  if(typeof stairPlaceAvailable==='function' && stairPlaceAvailable()){
-    var inferred=inferStairPlace(), placeId=n.spl||inferred;
-    if(n.st && n.st.length){
-      stairPlace=placeId||'';
-      var pKeep=placeId?stairPlaceSpec(placeId):null;
-      setStairFrontEdges(pKeep&&pKeep.front?pKeep.front:[]);
-      if((!towers||!towers.length) && stairPlace==='hyb' && typeof makeTower==='function'){
-        var dse=TOWER_DESIGNS.filter(function(x){return x.id==='se';})[0];
-        if(dse){ towers=[makeTower({n:dse.n,c:dse.cells,o:dse.open,m:dse.mum})]; activeTower=towers[0].id; }
-      }
-    } else if(placeId&&typeof applyStairPlace==='function') applyStairPlace(placeId, true);
-    else { stairPlace=''; setStairFrontEdges([]); }
+  if(preset){
+    migrateSampleLabels(); healModernLayout();
+    if(stairPlaceAvailable()){
+      var placeId=n.spl||inferStairPlace();
+      if(n.st && n.st.length){
+        stairPlace=placeId||'';
+        var pKeep=placeId?stairPlaceSpec(placeId):null;
+        setStairFrontEdges(pKeep&&pKeep.front?pKeep.front:[]);
+        if((!towers||!towers.length) && stairPlace==='hyb'){
+          var dse=TOWER_DESIGNS.filter(function(x){return x.id==='se';})[0];
+          if(dse){ towers=[makeTower({n:dse.n,c:dse.cells,o:dse.open,m:dse.mum})]; activeTower=towers[0].id; }
+        }
+      } else if(placeId) applyStairPlace(placeId, true);
+      else { stairPlace=''; setStairFrontEdges([]); }
+    }
+    if(stairFrontAvailable()) applyStairFrontView(n.sfv||inferStairFrontView(), true);
+  } else {
+    stairPlace=n.spl||'';
+    var spec=stairPlace?stairPlaceSpec(stairPlace):null;
+    setStairFrontEdges(spec&&spec.front?spec.front:[]);
+    stairFrontView=n.sfv||'open';
+    stairFrontStyle=n.sfv==='half'?'dwarf':n.sfv==='jali'?'jali':null;
+    if(typeof _railCache!=='undefined') _railCache=null;
+    syncStairPlaceBtns(); syncStairFrontBtns();
   }
   if(n.sst!=null) stairStoreys=n.sst;
   syncStairStoreyBtns();
-  if(typeof applyStairFrontView==='function' && stairFrontAvailable()) applyStairFrontView(n.sfv||inferStairFrontView(), true);
   invalidateRooms(); syncFace(); if(typeof refreshFpsBim==='function') refreshFpsBim();
 }
-function healStairLandings(){
-  /* Keep drawn stair cells as-is. Do not invent landings in the setback or hall. */
-}
-function restore(s){
+function restore(s, opts){
   var parsed=extractPlanJson(s); if(!parsed.ok) throw new Error(parsed.err);
   var n=normalizePlanObject(parsed.obj); if(!n) throw new Error('not a plan');
-  applyNormalizedPlan(n);
+  applyNormalizedPlan(n, opts);
 }
 function tryRestorePlan(s){ try{ restore(s); return true; }catch(e){ return false; } }
 function healModernLayout(){
@@ -515,8 +536,8 @@ function migrateSampleLabels(){
 function refreshFpsBim(){
   if(typeof FPSBim==='undefined'||typeof FPSBimLegacy==='undefined')return null;
   try{
-    var _wt={}, _we={}; walls.forEach(function(k){ _wt[k]=wallThkIn(k); if(isExteriorWall(k)) _we[k]=1; });
-    var bag=FPSBimLegacy.legacyBagFromEditor({wallThickness:_wt,wallExterior:_we,walls:walls,doors:doors,windows:windows,lofts:lofts,stairs:stairs,furniture:furniture,labels:labels,roomSizes:roomSizes,notes:notes,projectName:projectName,mainFace:mainFace,COLS:COLS,ROWS:ROWS,ftPerCell:ftPerCell,SITE:SITE,schemaVersion:0});
+    var _wt={}, _we={}, _full={}; walls.forEach(function(k){ _wt[k]=wallThkIn(k); if(isExteriorWall(k)) _we[k]=1; if(isCompoundEdge(k)&&!isCompoundLook(k)) _full[k]=1; });
+    var bag=FPSBimLegacy.legacyBagFromEditor({wallThickness:_wt,wallExterior:_we,fullHeight:_full,walls:walls,doors:doors,windows:windows,lofts:lofts,stairs:stairs,furniture:furniture,labels:labels,roomSizes:roomSizes,notes:notes,projectName:projectName,mainFace:mainFace,COLS:COLS,ROWS:ROWS,ftPerCell:ftPerCell,SITE:SITE,schemaVersion:0});
     var out=FPSBimLegacy.convertLegacyToBim(bag);
     window.__fpsBim=out.model;
     window.__fpsBimJson=out.model.toJSON();

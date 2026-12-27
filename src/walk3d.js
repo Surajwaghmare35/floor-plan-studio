@@ -21,7 +21,16 @@ function loadThree(cb){
   else s.src='vendor/three-walk.js';
   document.head.appendChild(s);
 }
-function webglOk(){ try{ var c=document.createElement('canvas'); return !!(c.getContext('webgl2')||c.getContext('webgl')); }catch(e){ return false; } }
+// Probe once and release the context: browsers cap live WebGL contexts and evict the oldest (ours).
+var _webglOk=null;
+function webglOk(){
+  if(_webglOk!==null) return _webglOk;
+  try{ var c=document.createElement('canvas'), gl=c.getContext('webgl2')||c.getContext('webgl'); _webglOk=!!gl;
+    var lose=gl&&gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext(); }catch(e){ _webglOk=false; }
+  return _webglOk;
+}
+// narrower cells need a narrower visitor, or doorways become impassable
+function w3dRadius(){ return Math.min(W3D_RADIUS, ftPerCell*0.3); }
 
 // ---- plan -> world helpers ----
 function w3dPx(px,py){ var f=ftPerCell; return {x:(px-GX)/CS*f, z:(py-GY)/CS*f}; }
@@ -29,7 +38,7 @@ function w3dWallH(k){ return isCompoundLook(k)?(SITE.compoundH||5):SLAB_FT; }
 function w3dRoomAt(){ var map={}; (computeRooms()||[]).forEach(function(rm){ rm.cells.forEach(function(q){ map[q[0]+':'+q[1]]=rm; }); }); return map; }
 function w3dStairInfo(){
   var out={}; try{
-    var rep=stairDesignReport(); (rep.run||[]).forEach(function(o){ out[o.c+':'+o.r]={dir:o.dir|0, z0:o.z0||0, z1:(o.z1==null?o.z0:o.z1)||0, landing:!!o.landing}; });
+    var rep=stairDesignReport(); (rep.all||[]).forEach(function(o){ out[o.c+':'+o.r]={dir:o.dir|0, z0:o.z0||0, z1:(o.z1==null?o.z0:o.z1)||0, landing:!!o.landing}; });
   }catch(e){}
   stairs.forEach(function(dir,k){ if(!out[k]) out[k]={dir:dir|0, z0:0, z1:0, landing:false, loose:true}; });
   return out;
@@ -68,8 +77,15 @@ function w3dBuild(){
   // walls, split around openings
   walls.forEach(function(k){
     var a=k.split(':'), t=a[0], c=+a[1], r=+a[2], th=wallThkIn(k)/12/2, h=w3dWallH(k), comp=isCompoundLook(k);
-    var x0,z0,x1,z1; if(t==='h'){ x0=c*f-(comp?0:0); x1=(c+1)*f; z0=r*f-th; z1=r*f+th; } else { x0=c*f-th; x1=c*f+th; z0=r*f; z1=(r+1)*f; }
+    var x0,z0,x1,z1; if(t==='h'){ x0=c*f; x1=(c+1)*f; z0=r*f-th; z1=r*f+th; } else { x0=c*f-th; x1=c*f+th; z0=r*f; z1=(r+1)*f; }
     var key=comp?'compound':'wall';
+    // fill the corner notch where only a perpendicular wall meets this end
+    function cornerAt(i,j){ var same=t==='h'?[kH(i-1,j),kH(i,j)]:[kV(i,j-1),kV(i,j)], cross=t==='h'?[kV(i,j-1),kV(i,j)]:[kH(i-1,j),kH(i,j)];
+      return same.filter(function(e){ return walls.has(e); }).length===1 && cross.some(function(e){ return walls.has(e); }); }
+    if(!doors.has(k)&&!windows.has(k)){
+      if(t==='h'){ if(cornerAt(c,r)) x0-=th; if(cornerAt(c+1,r)) x1+=th; }
+      else { if(cornerAt(c,r)) z0-=th; if(cornerAt(c,r+1)) z1+=th; }
+    }
     if(doors.has(k)){
       if(!comp) box('lintel',x0,7,z0,x1,h,z1);
       // open leaf at 90° about the hinge, using the 2D swing geometry
@@ -93,13 +109,13 @@ function w3dBuild(){
 
   // floors by room colour; open ground elsewhere
   var roomAt=w3dRoomAt(), st=w3dStairInfo(); W3D.stairCells=st; W3D.slabCells={};
+  var cover=slabCoverSet(null); // same roof as the 2D views, including slab fills
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){
     var k=c+':'+r, rm=roomAt[k], key;
     if(rm && !isYardRoom(rm)) key=floorMat(TYPECOL[rm.type]||TYPECOL.other||'#eef0f2');
     else key=inBuilding(c,r)?'paving':'ground';
     box(key,c*f,-0.25,r*f,(c+1)*f,0,(r+1)*f);
-    var under=!!st[k];
-    if(inBuilding(c,r) && !under && !(skyOpen&&skyOpen.has(k))){ W3D.slabCells[k]=1; }
+    if(cover[k] && (!st[k] || (slabFill&&slabFill.has(k)))) W3D.slabCells[k]=1;
   }
   // roof slab (own mesh so Orbit can hide it)
   var slabG=[]; Object.keys(W3D.slabCells).forEach(function(k){ var a=k.split(':'), c=+a[0], r=+a[1]; var g=new T.BoxGeometry(f,W3D_SLAB_T,f); g.translate(c*f+f/2,H-W3D_SLAB_T/2,r*f+f/2); slabG.push(g); });
@@ -157,7 +173,7 @@ function w3dFloorAt(x,z,curY){
   return 0;
 }
 function w3dBlocked(x,z,feetY){
-  var R=W3D_RADIUS, f=ftPerCell;
+  var R=w3dRadius(), f=ftPerCell;
   if(x<R*0.5||z<R*0.5||x>COLS*f-R*0.5||z>ROWS*f-R*0.5) return true;
   for(var i=0;i<W3D.blockers.length;i++){ var b=W3D.blockers[i];
     if(feetY>=b.h-W3D_STEP) continue; // top is within one step: you can step onto it (stairs arriving at the slab, terrace)

@@ -59,12 +59,12 @@ function exportDXF(){
   wallRuns().forEach(function(run){
     var keys=[], i;
     if(run.t==='h') for(i=run.c0;i<run.c1;i++) keys.push(kH(i,run.r)); else for(i=run.r0;i<run.r1;i++) keys.push(kV(run.c,i));
-    var seg=[]; function flush(){ if(!seg.length)return;
+    var seg=[]; function flush(atOpening){ if(!seg.length)return;
       var layer=isCompoundEdge(seg[0])?'A-SITE':'A-WALL';
       var A=cadEdge(seg[0])[0], B=cadEdge(seg[seg.length-1])[1];
       var ht=bimWallThicknessFt(seg[0])*s/2;
-      wallRect(A,B,0,ht,layer, open(keys[0])||seg[0]!==keys[0]?0:ht, ht); seg=[]; }
-    keys.forEach(function(k){ if(open(k)) flush(); else seg.push(k); }); flush();
+      wallRect(A,B,0,ht,layer, seg[0]!==keys[0]?0:ht, atOpening?0:ht); seg=[]; }
+    keys.forEach(function(k){ if(open(k)) flush(true); else seg.push(k); }); flush(false);
   });
   // doors: jambs, leaf, swing arc
   doors.forEach(function(v,k){

@@ -5,9 +5,11 @@ function closeModal(){ document.getElementById('modal').classList.remove('show')
 document.getElementById('mSave').onclick=function(){ if(!modalCell)return; pushHist(); const k=kC(modalCell[0],modalCell[1]); const v=sanitizePlanText(document.getElementById('mInput').value.trim(),80); if(v)labels.set(k,v); else labels.delete(k); invalidateRooms(); closeModal(); render(); };
 document.getElementById('mDel').onclick=function(){ if(!modalCell)return; pushHist(); labels.delete(kC(modalCell[0],modalCell[1])); closeModal(); render(); };
 document.getElementById('mCancel').onclick=closeModal;
-function openSize(rm){ var mc=Math.min.apply(null,rm.cells.map(function(x){return x[0];})), mr=Math.min.apply(null,rm.cells.map(function(x){return x[1];})); sizeRoomKey=mc+':'+mr; var cur=roomSizes.get(sizeRoomKey); document.getElementById('sw').value=cur?fmtFtIn(cur.w):''; document.getElementById('sh').value=cur?fmtFtIn(cur.h):''; document.getElementById('smodal').classList.add('show'); setTimeout(function(){document.getElementById('sw').focus();},50); }
+function openSize(rm){ sizeRoomKey=roomSizeKey(rm); var cur=roomSizes.get(sizeRoomKey); document.getElementById('sw').value=cur?fmtFtIn(cur.w):''; document.getElementById('sh').value=cur?fmtFtIn(cur.h):''; document.getElementById('smodal').classList.add('show'); setTimeout(function(){document.getElementById('sw').focus();},50); }
 function closeSize(){ document.getElementById('smodal').classList.remove('show'); sizeRoomKey=null; }
-document.getElementById('sSave').onclick=function(){ if(!sizeRoomKey)return; pushHist(); var w=parseFtIn(document.getElementById('sw').value), h=parseFtIn(document.getElementById('sh').value); if(w>0&&h>0)roomSizes.set(sizeRoomKey,{w:w,h:h}); else roomSizes.delete(sizeRoomKey); closeSize(); saveLS(); render(); };
+document.getElementById('sSave').onclick=function(){ if(!sizeRoomKey)return; var sw=document.getElementById('sw').value.trim(), sh=document.getElementById('sh').value.trim(), w=parseFtIn(sw), h=parseFtIn(sh);
+  if((sw||sh)&&!(w>0&&h>0)){ toast('Enter both sizes, e.g. 11\'2" and 8\'6"'); return; }
+  pushHist(); if(w>0&&h>0)roomSizes.set(sizeRoomKey,{w:w,h:h}); else roomSizes.delete(sizeRoomKey); closeSize(); saveLS(); render(); };
 document.getElementById('sClear').onclick=function(){ if(!sizeRoomKey)return; pushHist(); roomSizes.delete(sizeRoomKey); closeSize(); render(); };
 document.getElementById('sCancel').onclick=closeSize;
 
@@ -171,9 +173,9 @@ function syncFace(){ document.querySelectorAll('[data-face]').forEach(function(x
 document.querySelectorAll('[data-step]').forEach(function(b){ b.onclick=function(){ step(b.dataset.step); }; });
 document.getElementById('ptrail').onclick=function(){ if(man){trail=[[man.c,man.r]];render();} };
 document.getElementById('premove').onclick=function(){ man=null; trail=[]; render(); };
-window.addEventListener('keydown',function(e){ if(mode!=='walk')return; const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key]; if(m){e.preventDefault();step(m);} });
-document.getElementById('undo').onclick=function(){ if(history.length){ redoStack.push(snap()); restore(history.pop()); render(); } };
-document.getElementById('redo').onclick=function(){ if(redoStack.length){ history.push(snap()); restore(redoStack.pop()); render(); } };
+window.addEventListener('keydown',function(e){ if(mode!=='walk'||fpView)return; if(/^(input|textarea|select)$/i.test((e.target&&e.target.tagName)||''))return; const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.key]; if(m){e.preventDefault();step(m);} });
+document.getElementById('undo').onclick=function(){ if(!viewOnly&&!window._compareAPlan&&history.length){ redoStack.push(snap()); restore(history.pop()); render(); } };
+document.getElementById('redo').onclick=function(){ if(!viewOnly&&!window._compareAPlan&&redoStack.length){ history.push(snap()); restore(redoStack.pop()); render(); } };
 document.getElementById('reset').onclick=function(){ pushHist(); loadPreset(); syncFace(); render(); };
 document.getElementById('clear').onclick=function(){ pushHist(); const per=new Set(); for(let c=0;c<COLS;c++){per.add(kH(c,0));per.add(kH(c,ROWS));} for(let r=0;r<ROWS;r++){per.add(kV(0,r));per.add(kV(COLS,r));} walls=per; doors=new Map(); windows=new Map(); lofts=new Set(); stairs=new Map(); stairStoreys=1; stairPlace=''; setStairFrontEdges([]); railMarks=new Map(); landings=new Set(); skyOpen=new Set(); slabFill=new Set(); tallWalls=new Set(); beams=new Map(); towers=[]; towerSeq=1; activeTower=null; terracePlan=makeTerracePlan({authored:true}); furniture=new Map(); roomSizes=new Map(); notes=new Map(); labels=new Map(); markups=[]; markupDraft=[]; markupId=1; measurePts=[]; measureSticky=null; inspectSel=null; isolateCells=null; man=null; trail=[]; render(); };
 
@@ -267,7 +269,8 @@ function exportElecPng(){
 document.getElementById('loadbtn').onclick=importPlan;
 // ---- analysis / sun / heat / select / library ----
 function parseFtIn(s){
-  if(s==null)return null; s=String(s).trim().replace(/[""]/g,'"'); if(!s||s==='?')return null;
+  if(s==null)return null; s=String(s).trim().replace(/[\u201c\u201d\u2033]/g,'"').replace(/[\u2018\u2019\u2032]/g,"'"); if(!s||s==='?')return null;
+  var inch=s.match(/^(\d+(?:\.\d+)?)\s*(?:"|in|inch|inches)$/i); if(inch) return parseFloat(inch[1])/12;
   var mm=s.match(/^(\d+(?:\.\d+)?)\s*mm$/i); if(mm) return parseFloat(mm[1])/MM_PER_FT;
   var mt=s.match(/^(\d+(?:\.\d+)?)\s*m$/i); if(mt) return parseFloat(mt[1])/0.3048;
   if(PROJ.units==='mm' && /^\d+(?:\.\d+)?$/.test(s)) return parseFloat(s)/MM_PER_FT;
@@ -277,7 +280,8 @@ function parseFtIn(s){
   var n=parseFloat(s); return isFinite(n)&&n>0?n:null;
 }
 function fmtFtIn(ft){ return fmtLen(ft); }
-function roomSizeKey(rm){ var mc=Math.min.apply(null,rm.cells.map(function(x){return x[0];})), mr=Math.min.apply(null,rm.cells.map(function(x){return x[1];})); return mc+':'+mr; }
+// topmost-then-leftmost cell OF the room (a bounding-box corner can belong to a neighbour)
+function roomSizeKey(rm){ var b=rm.cells.reduce(function(a,q){ return (q[1]<a[1]||(q[1]===a[1]&&q[0]<a[0]))?q:a; }); return b[0]+':'+b[1]; }
 function roomDimInfo(rm){
   var key=roomSizeKey(rm), ov=roomSizes.get(key);
   if(ov&&ov.w>0&&ov.h>0) return {known:true, w:ov.w, h:ov.h, area:ov.w*ov.h, dimStr:fmtFtIn(ov.w)+' × '+fmtFtIn(ov.h)};
@@ -349,8 +353,8 @@ function seedPresetDims(){
 }
 function edgeCompass(t,c,r){
   // map edge to absolute N/E/S/W given mainFace (door-facing) orientation
-  var local; if(t==='v'){ if(c===0)local='W'; else if(c===COLS)local='E'; else return null; }
-  else { if(r===0)local='N'; else if(r===ROWS)local='S'; else return null; }
+  var o=edgeOutward(t,c,r); if(!o) return null;
+  var local=o.nx<0?'W':o.nx>0?'E':o.ny<0?'N':'S';
   var map={N:{N:'S',E:'W',S:'N',W:'E'},E:{N:'W',E:'N',S:'E',W:'S'},S:{N:'N',E:'E',S:'S',W:'W'},W:{N:'E',E:'S',S:'W',W:'N'}};
   return (map[mainFace]||map.S)[local];
 }
@@ -449,6 +453,8 @@ function kitchenTriangle(rm){
   var peri=d1+d2+d3;
   return {peri:peri, ok:peri>=12&&peri<=26, d1:d1,d2:d2,d3:d3};
 }
+// ceiling fittings, rugs and wall-mounted electrical points do not obstruct anyone
+function isFloorObstacle(it){ return !!it && !(typeof ELEC_TYPES!=='undefined'&&ELEC_TYPES[it.t]) && !/^(fan|light|rug)$/.test(it.t); }
 function analyzePlan(){
   var rooms=computeRooms();
   var issues=[];
@@ -466,16 +472,16 @@ function analyzePlan(){
   // door clashes
   var scount={};
   doors.forEach(function(v,k){ var a=k.split(':'); var sc=doorSwingCell(a[0],+a[1],+a[2],v.s); var ck=sc[0]+':'+sc[1]; scount[ck]=(scount[ck]||0)+1;
-    if(furniture.has(ck)){ var fc=furniture.get(ck); issues.push({sev:'error', code:'clash', msg:'Door D'+v.id+' swing blocked by '+fc.t, cells:[[sc[0],sc[1]]]}); } });
+    var fc=furniture.get(ck); if(isFloorObstacle(fc)){ issues.push({sev:'error', code:'clash', msg:'Door D'+v.id+' swing blocked by '+fc.t, cells:[[sc[0],sc[1]]]}); } });
   Object.keys(scount).forEach(function(ck){ if(scount[ck]>1){ var a=ck.split(':'); issues.push({sev:'error', code:'clash', msg:'Overlapping door swings', cells:[[+a[0],+a[1]]]}); } });
   // bed access clearance (cell in front of bed by rotation)
   furniture.forEach(function(v,k){ if(v.t!=='bed')return; var a=k.split(':'),c=+a[0],r=+a[1]; var front=[[0,1],[-1,0],[0,-1],[1,0]][v.r]||[0,1]; var fc=c+front[0],fr=r+front[1];
-    var blocked=fc<0||fc>=COLS||fr<0||fr>=ROWS||furniture.has(fc+':'+fr)||!canStepCell(c,r,front[0],front[1]);
+    var blocked=fc<0||fc>=COLS||fr<0||fr>=ROWS||isFloorObstacle(furniture.get(fc+':'+fr))||!canStepCell(c,r,front[0],front[1]);
     if(blocked){ var cells=[[c,r]]; if(fc>=0&&fc<COLS&&fr>=0&&fr<ROWS)cells.push([fc,fr]); issues.push({sev:'warn', code:'clear', msg:'Bed at '+k+' may lack clearance', cells:cells}); } });
   // kitchen triangle
   rooms.forEach(function(rm){ if(rm.type!=='kitchen')return; var tri=kitchenTriangle(rm); if(!tri){ issues.push({sev:'info', code:'kitchen', msg:(rm.label||'Kitchen')+' missing stove/sink/fridge triangle', cells:rm.cells}); return; }
-    if(!tri.ok) issues.push({sev:'warn', code:'kitchen', msg:(rm.label||'Kitchen')+' work triangle '+tri.peri.toFixed(1)+' ft (ideal 12–26)', cells:rm.cells});
-    else issues.push({sev:'ok', code:'kitchen', msg:(rm.label||'Kitchen')+' work triangle OK ('+tri.peri.toFixed(1)+' ft)', cells:rm.cells}); });
+    if(!tri.ok) issues.push({sev:'warn', code:'kitchen', msg:(rm.label||'Kitchen')+' work triangle '+fmtLen(tri.peri)+' (ideal '+fmtLen(12)+'–'+fmtLen(26)+')', cells:rm.cells});
+    else issues.push({sev:'ok', code:'kitchen', msg:(rm.label||'Kitchen')+' work triangle OK ('+fmtLen(tri.peri)+')', cells:rm.cells}); });
   // measured wall lengths vs grid (#2)
   wallRuns().forEach(function(run){ var v=wallLens.get(runKey(run)); if(v>0&&Math.abs(v-run.len)>ftPerCell/2) issues.push({sev:'warn', code:'wall-len', msg:'Wall measured '+fmtLen(v)+' but drawn '+fmtLen(run.len)+' on the grid — redraw or check the measurement', cells:[]}); });
   // site vs grid footprint (#3)
@@ -556,7 +562,7 @@ function renderAnalysis(boxScore, boxIssues, showBox){
     +'<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr><td>Building floor</td><td><b>'+fmtAreaNum(A.total)+' '+areaUnit()+'</b></td></tr>'
     +'<tr><td>Porch (separate)</td><td>'+fmtAreaNum(A.porchA||0)+' '+areaUnit()+'</td></tr>'
     +'<tr><td>Compound / yard</td><td>'+fmtAreaNum(A.yardA||0)+' '+areaUnit()+'</td></tr>'
-    +'<tr><td>Private / Public / Wet / Service</td><td>'+Math.round(A.privateA)+' / '+Math.round(A.publicA)+' / '+Math.round(A.wetA)+' / '+Math.round(A.serviceA)+'</td></tr>'
+    +'<tr><td>Private / Public / Wet / Service</td><td>'+fmtAreaNum(A.privateA)+' / '+fmtAreaNum(A.publicA)+' / '+fmtAreaNum(A.wetA)+' / '+fmtAreaNum(A.serviceA)+' '+areaUnit()+'</td></tr>'
     +'<tr><td>Circulation (est.)</td><td>~'+A.circPct+'%</td></tr>'
     +'<tr><td>MEP (outlet/AC/shaft/col)</td><td>'+A.mep.outlet+'/'+A.mep.ac+'/'+A.mep.shaft+'/'+A.mep.column+'</td></tr>'
     +'<tr><td>Issues</td><td>'+A.issues.filter(function(x){return x.sev!=='ok';}).length+' ('+A.issues.filter(function(x){return x.sev==='error';}).length+' errors)</td></tr></table>';

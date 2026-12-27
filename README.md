@@ -110,7 +110,8 @@ See [HOSTING.md](./HOSTING.md) for a private S3 + CloudFront pattern (or use Git
 
 ## Privacy
 
-- No accounts, no telemetry, no external API calls by default
+- No accounts and no telemetry
+- The page loads its fonts from Google Fonts; remove the three `<link>` tags in `index.html` if you need zero third-party requests (system fonts are used instead)
 - Plans stay in the browser or in the share URL / JSON you distribute
 
 ## License

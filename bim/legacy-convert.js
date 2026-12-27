@@ -306,7 +306,7 @@
     var wallByKey = Object.create(null);
 
     walls.forEach(function (key) {
-      var compound = isCompoundEdge(key, cols, rows);
+      var compound = isCompoundEdge(key, cols, rows) && !(legacy.fullHeight && legacy.fullHeight[key]);
       var geom = edgeKeyToSegment(key, ft, rows);
       geom.extrude = { height: compound ? compoundH : wallH, direction: [0, 0, 1] };
       var len = ft;
@@ -347,7 +347,7 @@
           legacyEdgeKey: key,
           legacyDoorId: info.id,
           swing: info.s,
-          gate: isCompoundEdge(key, cols, rows)
+          gate: isCompoundEdge(key, cols, rows) && !(legacy.fullHeight && legacy.fullHeight[key])
         },
         classification: { system: 'FPS', code: 'DOOR', title: 'Door' },
         quantities: { width: ft, height: 7 }
@@ -373,7 +373,7 @@
           windowType: wtype === 'A' ? 'awning' : wtype === 'V' ? 'ventilator' : wtype === 'F' ? 'fixed' : wtype === 'C' ? 'clerestory' : 'sliding'
         },
         classification: { system: 'FPS', code: 'WINDOW.' + (wtype === 'A' ? 'AWNING' : wtype === 'V' ? 'VENT' : wtype === 'F' ? 'FIXED' : wtype === 'C' ? 'CLERESTORY' : 'SLIDING'), title: 'Window' },
-        quantities: { width: ft, height: 4 }
+        quantities: { width: ft, height: wtype === 'V' ? 2 : 4 }
       });
       model.linkContains(storeyId, win.id);
       if (hostId) model.linkHosts(hostId, win.id);
@@ -451,6 +451,10 @@
         name: 'Loft slab',
         storeyId: storeyId,
         geometry: Object.assign(cellToBox(+a[0], +a[1], ft), {
+          points: [
+            [+a[0] * ft, +a[1] * ft, site && site.wallLo != null ? site.wallLo : 7],
+            [(+a[0] + 1) * ft, (+a[1] + 1) * ft, site && site.wallLo != null ? site.wallLo : 7]
+          ],
           extrude: { height: site && site.loftSlab != null ? site.loftSlab : 0.5, direction: [0, 0, 1] }
         }),
         properties: { legacyCell: key, role: 'loft' },
@@ -463,6 +467,7 @@
     // Building slab placeholder (single object — not per-cell)
     if (site) {
       var slab = model.add({
+        id: stableId('slab', 'building'),
         type: T.SLAB,
         name: 'Building slab',
         storeyId: storeyId,
@@ -487,6 +492,7 @@
       var key = pair[0], txt = pair[1];
       var a = String(key).split(':');
       var ann = model.add({
+        id: stableId('note', key),
         type: T.ANNOTATION,
         name: 'Note',
         storeyId: storeyId,

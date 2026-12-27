@@ -17,7 +17,7 @@ function markupAnchor(mk){
   return cellCenter(mk.pts[0][0],mk.pts[0][1]);
 }
 function drawMarkup(p, mk){
-  var col=mk.color||'#e65100';
+  var col=safeColor(mk.color)||'#e65100';
   if(mk.type==='arrow'&&mk.pts.length>=2){ var A=cellCenter(mk.pts[0][0],mk.pts[0][1]),B=cellCenter(mk.pts[1][0],mk.pts[1][1]);
     var dx=B[0]-A[0],dy=B[1]-A[1],len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,px=-uy,py=ux,ah=10;
     p.push('<line x1="'+A[0]+'" y1="'+A[1]+'" x2="'+(B[0]-ux*6)+'" y2="'+(B[1]-uy*6)+'" stroke="'+col+'" stroke-width="2.5"/>');
@@ -36,7 +36,7 @@ function drawMarkup(p, mk){
       var x=mk.view==='iso'?pt[0]:(GX+pt[0]*CS), y=mk.view==='iso'?pt[1]:(GY+pt[1]*CS);
       return (i?'L':'M')+x.toFixed(1)+','+y.toFixed(1);
     }).join(' ');
-    p.push('<path d="'+hd+'" fill="none" stroke="'+(mk.color||'#fdd835')+'" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>');
+    p.push('<path data-mk="'+(+mk.id)+'" d="'+hd+'" fill="none" stroke="'+(safeColor(mk.color)||'#fdd835')+'" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>');
   }
 }
 function doMeasureClick(c,r){
@@ -125,7 +125,7 @@ function refreshProps(){
     h='<b>'+(bk==='drop'?'Dropped beam':'Hidden beam')+'</b><br>Section: 9″ × 12″ (230 × 300 mm)<br>Edge: '+(ab[0]==='h'?'east–west · 12′2″ wall to wall on the 3BHK hall':'north–south')+' @ col '+ab[1]+', row '+ab[2]+
       '<br>'+(bk==='drop'?'5″ stays in the slab; 7″ drops below the soffit.':'All 12″ sits in the slab — no drop in the hall.')+
       '<br>Confirm steel with a structural engineer.<br><button type="button" data-bmtog="1">'+(bk==='drop'?'Make hidden (in slab)':'Make dropped (5″ in · 7″ below)')+'</button> <button type="button" data-bmdel="1">Remove beam</button>'; }
-  else if(s.kind==='wall'){ var a3=s.key.split(':'); h='<b>Wall</b><br>Edge: '+(a3[0]==='h'?'horizontal':'vertical')+' @ col '+a3[1]+', row '+a3[2]+'<br>Length: '+ftPerCell+' ft (1 cell)';
+  else if(s.kind==='wall'){ var a3=s.key.split(':'); h='<b>Wall</b><br>Edge: '+(a3[0]==='h'?'horizontal':'vertical')+' @ col '+a3[1]+', row '+a3[2]+'<br>Length: '+fmtLen(ftPerCell)+' (1 cell)';
     if(isCompoundEdge(s.key)){ var tw2=isTallWall(s.key), halfBack=isStairHeadOuterEdge(s.key);
       h+='<br>On the plot line · Height: '+(halfBack?((SITE.compoundH||5)+' ft compound · stair backside is half'):(tw2?('full '+SLAB_FT+' ft (structural)'):((SITE.compoundH||5)+' ft compound')));
       if(halfBack){
@@ -151,11 +151,11 @@ function refreshProps(){
     var sr=(typeof stairDesignReport==='function')?stairDesignReport():null, sh=sr&&sr.shown, tg=sr&&sr.target;
     h='<b>Stairs · Blondel</b><br>Direction: '+(['N','E','S','W'][s.dir]||s.dir)+' · Landing: '+(s.land?'yes':'no');
     if(sr){
-      h+='<br>Floor-to-floor: '+sr.riseFt+' ft ('+sr.riseIn+' in) — room stack 7 + 0.5 loft + 3. Headroom ≥ 6.7 ft (2.0 m).';
+      h+='<br>Floor-to-floor: '+fmtLen(sr.riseFt)+' ('+fmtIn(sr.riseIn)+') — room stack 7 + 0.5 loft + 3. Headroom ≥ 6.7 ft (2.0 m).';
       h+='<br>Width: '+fmtIn(sr.widthIn)+' '+(sh.widthOk?'✓ ≥'+fmtIn(stairCode().minW):'✗ below '+fmtIn(stairCode().minW))+' · Going: '+fmtLen(sr.goingFt)+' · Landing: '+(sr.landingFt?fmtLen(sr.landingFt):'—');
-      h+='<br>Now: '+sh.risers+' risers × '+sh.riserIn.toFixed(2)+'″ '+(sh.riserOk?'✓':'✗ max '+fmtIn(stairCode().maxR))+' · '+sh.treads+' treads × '+sh.treadIn.toFixed(1)+'″ '+(sh.treadOk?'✓ ≥'+fmtIn(stairCode().minT):'✗ min '+fmtIn(stairCode().minT))+' · code '+stairCode().id;
-      h+='<br>Blondel 2R+T = '+sh.blondel.toFixed(1)+'″ '+(sh.blondelOk?'✓ ':'· want ')+fmtIn(stairCode().bLo)+'–'+fmtIn(stairCode().bHi);
-      if(sr.needPorchFt>0) h+='<br>Porch +'+sr.needPorchFt+' ft going → '+tg.risers+' × '+tg.riserIn.toFixed(2)+'″ · T '+tg.treadIn.toFixed(1)+'″ · 2R+T '+tg.blondel.toFixed(1)+'″';
+      h+='<br>Now: '+sh.risers+' risers × '+fmtIn(sh.riserIn)+' '+(sh.riserOk?'✓':'✗ max '+fmtIn(stairCode().maxR))+' · '+sh.treads+' treads × '+fmtIn(sh.treadIn)+' '+(sh.treadOk?'✓ ≥'+fmtIn(stairCode().minT):'✗ min '+fmtIn(stairCode().minT))+' · code '+stairCode().id;
+      h+='<br>Blondel 2R+T = '+fmtIn(sh.blondel)+' '+(sh.blondelOk?'✓ ':'· want ')+fmtIn(stairCode().bLo)+'–'+fmtIn(stairCode().bHi);
+      if(sr.needPorchFt>0) h+='<br>Porch +'+fmtLen(sr.needPorchFt)+' going → '+tg.risers+' × '+fmtIn(tg.riserIn)+' · T '+fmtIn(tg.treadIn)+' · 2R+T '+fmtIn(tg.blondel);
     }
     var covered=!!(slabFill&&slabFill.has(s.key));
     h+='<br>Slab above: '+(covered?'covered (no well)':'open well');
@@ -172,6 +172,7 @@ function refreshProps(){
   if(bim) h+=bimPropsHtml(bim);
   else if(s.kind==='room'||s.kind==='door'||s.kind==='win'||s.kind==='wall'||s.kind==='furn') h+='<div style="margin-top:8px;color:var(--muted);font-size:11px">No BIM match yet — run Refresh BIM / edit then inspect again.</div>';
   el.innerHTML=h;
+  if(viewOnly) el.querySelectorAll('button:not([data-stclimb])').forEach(function(b){ b.remove(); }); // read-only: no edit actions
   el.querySelectorAll('[data-gate]').forEach(function(b){ b.onclick=function(){ var d=doors.get(s.key); if(!d)return; pushHist(); d.gate=b.dataset.gate; inspectSel.val=d; invalidateRooms(); render(); toast('Gate: '+d.gate); }; });
   el.querySelectorAll('[data-furnrot]').forEach(function(b){ b.onclick=function(){ var v=furniture.get(s.key); if(!v)return; pushHist(); v.r=(v.r+1)%4; inspectSel.rot=v.r; render(); refreshProps(); toast('Rotated '+(v.r*90)+'°'); }; });
   el.querySelectorAll('[data-furnmove]').forEach(function(b){ b.onclick=function(){ var v=furniture.get(s.key); if(!v)return; var d=b.dataset.furnmove.split(',').map(Number), nc=s.c+d[0], nr=s.r+d[1]; if(nc<0||nc>=COLS||nr<0||nr>=ROWS){ toast('Edge of grid'); return; } var nk=nc+':'+nr; if(furniture.has(nk)){ toast('That cell is occupied'); return; } pushHist(); furniture.delete(s.key); furniture.set(nk,v); inspectSel.key=nk; inspectSel.c=nc; inspectSel.r=nr; render(); refreshProps(); }; });
@@ -247,7 +248,7 @@ function refreshTree(){
     var active=isolateCells&&rm.cells.length===isolateCells.length&&rm.cells.every(function(cl,j){return isolateCells[j]&&isolateCells[j][0]===cl[0]&&isolateCells[j][1]===cl[1];});
     var space=bimLookup('space', roomSizeKey(rm));
     var bimTag=space?' · <span style="opacity:.75">BIM</span>':'';
-    h+='<button type="button" class="tree-item'+(active?' on':'')+'" data-tree="'+i+'">'+esc(name)+' · '+Math.round(roomAreaSq(rm))+' sf'+bimTag+'</button>';
+    h+='<button type="button" class="tree-item'+(active?' on':'')+'" data-tree="'+i+'">'+esc(name)+' · '+fmtArea(roomAreaSq(rm))+bimTag+'</button>';
     var dmarks=rc.doors.map(function(d){return doorCode(d.v,d.k);}).join(' ');
     var wmarks=rc.wins.map(function(w){return winCode(w.k);}).join(' ');
     h+='<div class="tree-sub">'+(dmarks||'no doors')+' · '+(wmarks||'no windows')+' · '+rc.furn.length+' furniture'+(space?' · id …'+esc(space.id.slice(-8)):'')+'</div>'; });

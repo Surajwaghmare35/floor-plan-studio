@@ -427,6 +427,7 @@ var fromShare=false; // loaded via link/url — don't clobber localStorage unles
 
 var TYPECOL=Object.assign({},TYPECOL_BASE);
 function applyFinishVariant(v){
+  var wasNight=finishVariant==='night';
   finishVariant=v||'default';
   var packs={
     default:TYPECOL_BASE,
@@ -436,7 +437,7 @@ function applyFinishVariant(v){
     night:{wet:'#1e3336',kitchen:'#3a2c20',sleep:'#2c2824',living:'#243044',stair:'#2a2834',other:'#262a30'}
   };
   TYPECOL=Object.assign({}, packs[finishVariant]||TYPECOL_BASE);
-  if(finishVariant==='night') LY.night=true; else if(v==='default'||v==='warm'||v==='cool'||v==='clay'){ /* leave night as user set */ }
+  if(finishVariant==='night') LY.night=true; else if(wasNight) LY.night=false;
   var fs=document.getElementById('finishSel'); if(fs)fs.value=finishVariant;
   if(typeof refreshRoomKey==='function') refreshRoomKey();
 }

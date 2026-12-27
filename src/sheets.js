@@ -1,7 +1,7 @@
 /* Floor Plan Studio — sheets. Classic script: shares the global scope with the other src/*.js files (load order matters, see index.html). */
 // ---- layers, scale, schedule, print ----
 Object.keys(LY).forEach(function(key){ var el=document.getElementById('ly_'+key); if(el){ el.checked=LY[key]; el.onchange=function(){ if(key==='elecOnly'){ setElecOnly(el.checked); return; } LY[key]=el.checked; if(key==='wire'&&LY.wire) LY.xray=false; if(key==='xray'&&LY.xray) LY.wire=false; var sunctl=document.getElementById('sunctl'); if(sunctl)sunctl.style.display=(LY.sun||LY.shadow)?'flex':'none'; if(key==='slab'||key==='bathslab'||key==='compound'||key==='names'||key==='codes'||key==='chajja'||key==='grill'||key==='sash'||key==='rail'||key==='ssroof'||key==='wire'||key==='xray'||key==='stylefin') syncViewBtns(); render(); }; } });
-var sc=document.getElementById('scaleft'); if(sc){ sc.value=ftPerCell; sc.oninput=function(){ var v=parseFloat(sc.value); if(v>0){ ftPerCell=v; render(); } }; }
+var sc=document.getElementById('scaleft'); if(sc){ sc.value=ftPerCell; sc.oninput=function(){ var v=parseFloat(sc.value); if(v>=1&&v<=20&&!viewOnly){ ftPerCell=v; render(); saveLS(); } }; sc.onfocus=function(){ if(!viewOnly) pushHist(); }; }
 var sh=document.getElementById('sunhour'); if(sh){ sh.value=sunHour; sh.oninput=function(){ sunHour=parseFloat(sh.value)||12; syncSunUI(); if(LY.sun||LY.shadow)render(); }; }
 (function initSunFields(){
   var d=new Date(); sunDateStr=d.toISOString().slice(0,10);
@@ -38,7 +38,8 @@ function scheduleHtml(compact){
 }
 function scheduleCsv(){
   var S=scheduleData(), L=[['Mark','Category','Type','Width','Height','Sill','Location','Wall thickness'].join(',')];
-  function c(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+  function c(v){ v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; // spreadsheet formula injection
+    return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
   S.doors.forEach(function(d){ L.push([d.code,'Door',d.type,fmtLen(d.w),fmtLen(d.h),'',d.where,fmtIn(d.thk)].map(c).join(',')); });
   S.windows.forEach(function(w){ L.push([w.code,'Window',w.type,fmtLen(w.w),fmtLen(w.h),fmtLen(w.sill),w.where,''].map(c).join(',')); });
   return L.join('\n');

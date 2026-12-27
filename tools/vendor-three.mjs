@@ -4,12 +4,13 @@
 //   npm install && npm run vendor
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 const ver = JSON.parse(readFileSync(new URL('../node_modules/three/package.json', import.meta.url))).version;
 await build({
-  entryPoints: [new URL('./three-entry.mjs', import.meta.url).pathname],
+  entryPoints: [fileURLToPath(new URL('./three-entry.mjs', import.meta.url))],
   bundle: true, minify: true, format: 'iife', globalName: 'FPSThree', target: 'es2019',
   legalComments: 'inline',
   banner: { js: `/* three.js r${ver.split('.')[1]} (MIT, https://threejs.org) — vendored for Floor Plan Studio by tools/vendor-three.mjs */` },
-  outfile: new URL('../vendor/three-walk.js', import.meta.url).pathname
+  outfile: fileURLToPath(new URL('../vendor/three-walk.js', import.meta.url))
 });
 console.log('vendor/three-walk.js built from three ' + ver);

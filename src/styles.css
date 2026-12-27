@@ -304,7 +304,7 @@
   .sharebanner{ display:none; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; background:#0f2233; color:#b8d6e6; border-bottom:1px solid #1e4a63; font-size:12px; }
   .app.viewonly .sharebanner{ display:flex; }
   [data-theme="light"] .sharebanner, [data-theme="mint"] .sharebanner{ background:#e3f2fd; color:#0d47a1; border-bottom-color:#90caf9; }
-  .app.viewonly .edit-only{ display:none !important; }
+  .app.viewonly .edit-only, .app.viewonly #stairbar{ display:none !important; }
   .app.viewonly #sec-tools, .app.viewonly #pad, .app.viewonly #fpal, .app.viewonly #epal, .app.viewonly #tpal, .app.viewonly #apal, .app.viewonly #twpal, .app.viewonly #trpal, .app.viewonly #bmpal, .app.viewonly #selbar, .app.viewonly #libbar, .app.viewonly #mkpal, .app.viewonly #selFloat{ display:none !important; }
   #svg.mode-highlight{ cursor:crosshair !important; }
   #svg.mode-highlight .cellhot,#svg.mode-highlight .edgehot{ cursor:crosshair; }
